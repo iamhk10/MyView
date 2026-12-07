@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -35,6 +36,8 @@ class StepService : Service() {
     private var job: Job? = null
     private var shown = -1
     private var shownDay = -1L
+    private var lastWidgetAt = 0L
+    private var widgetDirty = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -54,6 +57,7 @@ class StepService : Service() {
             stopSelf()
             return
         }
+        running = true
         c.stepTracker.startLive(StepTracker.OWNER_SERVICE)
         job = scope.launch {
             launch {
@@ -63,8 +67,9 @@ class StepService : Service() {
                 }
             }
             while (true) {
-                delay(60_000)
+                delay(15_000)
                 refresh(false) // also moves everything over midnight
+                if (widgetDirty) pushWidgets() // the last steps of a walk reach the widgets within seconds
             }
         }
     }
@@ -82,6 +87,14 @@ class StepService : Service() {
         } catch (_: SecurityException) {
             // Notifications are switched off for the app; counting carries on.
         }
+        // The notification follows every step; the widgets (many pictures) at most every 8 seconds.
+        widgetDirty = true
+        if (force || SystemClock.elapsedRealtime() - lastWidgetAt >= 8_000) pushWidgets()
+    }
+
+    private suspend fun pushWidgets() {
+        lastWidgetAt = SystemClock.elapsedRealtime()
+        widgetDirty = false
         try {
             WidgetUpdater.updateAll(applicationContext, syncSteps = false)
         } catch (_: Exception) {
@@ -107,9 +120,19 @@ class StepService : Service() {
             .build()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        StepWatchdog.schedule(this) // the next safety check, in case the phone kills us
+        return START_STICKY
+    }
+
+    /** The app was swiped away: some phones stop the service with it, so ask to be started again soon. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        StepWatchdog.schedule(this, 5_000L)
+        super.onTaskRemoved(rootIntent)
+    }
 
     override fun onDestroy() {
+        running = false
         (application as MyViewApp).container.stepTracker.stopLive(StepTracker.OWNER_SERVICE)
         job?.cancel()
         scope.cancel()
@@ -119,6 +142,11 @@ class StepService : Service() {
     companion object {
         private const val NOTIFICATION_ID = 7001
 
+        /** True while the service is alive in this process. Used by the Steps screen to show its state. */
+        @Volatile
+        var running: Boolean = false
+            private set
+
         /** Starts the service when steps are supported, allowed and switched on. Never throws. */
         fun startIfEnabled(ctx: Context) {
             val app = ctx.applicationContext
@@ -127,13 +155,16 @@ class StepService : Service() {
                 if (!c.stepTracker.isSupported || !c.stepTracker.hasPermission()) return
                 if (!c.settings.settings.value.liveSteps) return
                 ContextCompat.startForegroundService(app, Intent(app, StepService::class.java))
+                StepWatchdog.schedule(app)
             } catch (_: Exception) {
-                // Android may refuse to start it from the background; the 15 minute worker still runs.
+                // Android may refuse to start it from the background: try again with the next alarm.
+                StepWatchdog.schedule(app)
             }
         }
 
         fun stop(ctx: Context) {
             val app = ctx.applicationContext
+            StepWatchdog.cancel(app)
             try {
                 app.stopService(Intent(app, StepService::class.java))
             } catch (_: Exception) {

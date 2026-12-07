@@ -17,6 +17,8 @@ import java.util.concurrent.TimeUnit
 class StepWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as MyViewApp).container
+        // Safety net: if the phone stopped the live service, start it again (it may refuse from the background).
+        StepService.startIfEnabled(applicationContext)
         container.stepTracker.readOnce()
         WidgetUpdater.updateAll(applicationContext)
         return Result.success()

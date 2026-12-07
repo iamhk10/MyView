@@ -14,6 +14,9 @@ class MyViewApp : Application() {
         container = AppContainer(this)
         Reminders.ensureChannels(this)
         Reminders.scheduleAllAsync(this)
-        if (container.stepTracker.isSupported) StepWorker.schedule(this)
+        if (container.stepTracker.isSupported) {
+            StepWorker.schedule(this)
+            com.x.myview.steps.StepService.startIfEnabled(this)
+        }
     }
 }
