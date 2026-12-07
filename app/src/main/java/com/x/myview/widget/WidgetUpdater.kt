@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 abstract class BaseWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val app = context.applicationContext
+        com.x.myview.steps.StepService.startIfEnabled(app)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
