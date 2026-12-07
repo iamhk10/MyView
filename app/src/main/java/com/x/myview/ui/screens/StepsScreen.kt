@@ -17,6 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +39,8 @@ import com.x.myview.ui.components.ProgressRing
 import com.x.myview.ui.components.SectionTitle
 import com.x.myview.ui.components.WeekBars
 import com.x.myview.ui.theme.StepsTeal
+import com.x.myview.steps.StepService
+import com.x.myview.util.BatteryOpt
 import com.x.myview.util.formatSteps
 import java.util.Locale
 
@@ -45,6 +53,16 @@ fun StepsScreen(vm: MainViewModel, onBack: () -> Unit, onHistory: () -> Unit = {
     val ask = rememberPermissionRequest(android.Manifest.permission.ACTIVITY_RECOGNITION) { ok ->
         granted = ok
         if (ok) vm.startSteps()
+    }
+
+    val ctx = LocalContext.current
+    // Re-check the battery state and the service every time the screen comes back (after the system dialog).
+    var resumeTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(ctx) {
+        val lifecycle = (ctx as? LifecycleOwner)?.lifecycle
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) resumeTick++ }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
     }
 
     val goal = settings.stepGoal
@@ -73,6 +91,64 @@ fun StepsScreen(vm: MainViewModel, onBack: () -> Unit, onHistory: () -> Unit = {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Button(onClick = ask, modifier = Modifier.fillMaxWidth()) { Text("Allow") }
+                    }
+                }
+            }
+            if (granted && vm.stepsSupported) {
+                val unrestricted = remember(resumeTick) { BatteryOpt.isIgnoring(ctx) }
+                val running = remember(resumeTick, steps) { StepService.running }
+                if (!unrestricted || !running) {
+                    MvCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                if (running) "Keep counting with the app closed" else "Live counting is not running",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "Your phone may stop MyView in the background to save battery. Then your steps only catch up when you open the app. Set battery to No restrictions and the number stays live in the app, the notification and the widgets.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (!unrestricted) {
+                                Button(
+                                    onClick = {
+                                        try {
+                                            ctx.startActivity(BatteryOpt.requestIntent(ctx))
+                                        } catch (_: Exception) {
+                                            try {
+                                                ctx.startActivity(BatteryOpt.listIntent())
+                                            } catch (_: Exception) {
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Allow in background") }
+                            }
+                            if (!running) {
+                                OutlinedButton(
+                                    onClick = {
+                                        vm.startSteps()
+                                        resumeTick++
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Start live counting now") }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    try {
+                                        ctx.startActivity(BatteryOpt.appInfoIntent(ctx))
+                                    } catch (_: Exception) {
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("Open app settings") }
+                            Text(
+                                "Xiaomi, Vivo, Oppo, Realme: in app settings also switch on Autostart and set Battery to No restrictions.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
