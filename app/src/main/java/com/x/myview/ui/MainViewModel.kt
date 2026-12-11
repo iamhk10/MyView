@@ -22,6 +22,9 @@ import com.x.myview.reminders.Reminders
 import com.x.myview.util.todayEpochDay
 import com.x.myview.steps.StepService
 import com.x.myview.run.RunStore
+import com.x.myview.watch.BleHeartRate
+import com.x.myview.watch.HealthConnectSync
+import com.x.myview.watch.WatchStore
 import com.x.myview.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -115,6 +118,23 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun startSteps() {
         stepTracker.startLive()
         StepService.startIfEnabled(app)
+        // A connected watch: reconnect the Bluetooth band and pull the latest from Health Connect.
+        WatchStore.init(app)
+        BleHeartRate.reconnectSaved(app)
+        val now = System.currentTimeMillis()
+        if (WatchStore.data.value.hcOn && now - lastWatchSync > 60_000L) syncWatch()
+    }
+
+    private var lastWatchSync = 0L
+
+    /** Reads the watch numbers from Health Connect. [onDone] gets null on success or a short message. */
+    fun syncWatch(onDone: (String?) -> Unit = {}) {
+        lastWatchSync = System.currentTimeMillis()
+        viewModelScope.launch {
+            val msg = HealthConnectSync.sync(app, stepTracker)
+            if (msg == null) WidgetUpdater.updateAllAsync(app)
+            onDone(msg)
+        }
     }
 
     fun stopSteps() = stepTracker.stopLive()

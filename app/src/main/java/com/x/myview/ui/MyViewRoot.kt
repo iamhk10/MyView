@@ -113,6 +113,21 @@ import com.x.myview.ui.screens.WeightScreen
 import com.x.myview.ui.screens.WorkoutScreen
 import com.x.myview.ui.theme.LocalBottomInset
 import com.x.myview.ui.theme.MyViewTheme
+import com.x.myview.ui.components.UpdateDialog
+import com.x.myview.ui.vitality.RunDetailsScreen
+import com.x.myview.ui.vitality.ShareScreen
+import com.x.myview.ui.vitality.VITALITY_BAR_SPACE
+import com.x.myview.ui.vitality.VITALITY_TO_TAB
+import com.x.myview.ui.vitality.VitalityDevices
+import com.x.myview.ui.vitality.VitalityHome
+import com.x.myview.ui.vitality.VitalityMe
+import com.x.myview.ui.vitality.VitalityNavBar
+import com.x.myview.ui.vitality.VitalityWorkouts
+import com.x.myview.ui.vitality.vitalityPos
+import com.x.myview.util.UpdateChecker
+import com.x.myview.util.UpdateInfo
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 
 private val TABS = listOf(
     NavTab("Today", Icons.Rounded.Home),
@@ -184,7 +199,7 @@ private fun RootContent(vm: MainViewModel) {
         val r = pending ?: return@LaunchedEffect
         if (r.startsWith("tab:")) {
             val n = r.removePrefix("tab:").toIntOrNull()
-            if (n != null && n in 0..5) {
+            if (n != null && n in 0..8) {
                 tab = n
                 overlay = null
             }
@@ -197,8 +212,11 @@ private fun RootContent(vm: MainViewModel) {
     val settings by vm.settings.collectAsState()
     val bento = settings.look == AppLook.BENTO
     val health = settings.look == AppLook.HEALTH
+    val vitality = settings.look == AppLook.VITALITY
+    // The Workouts / Devices / Me tabs only exist in the Vitality look.
+    LaunchedEffect(vitality) { if (!vitality && tab >= 6) tab = 0 }
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    val inset = (if (health) HEALTH_BOTTOM_SPACE else if (bento) BENTO_DOCK_SPACE else NAV_BAR_HEIGHT + 30.dp) + navBottom
+    val inset = (if (vitality) VITALITY_BAR_SPACE else if (health) HEALTH_BOTTOM_SPACE else if (bento) BENTO_DOCK_SPACE else NAV_BAR_HEIGHT + 30.dp) + navBottom
 
     Box(
         Modifier
@@ -229,7 +247,7 @@ private fun RootContent(vm: MainViewModel) {
             label = "overlay",
         ) { current ->
             if (current == null) {
-                TabsHost(vm, tab, { tab = it }, { overlay = it }, inset, navBottom, bento, health)
+                TabsHost(vm, tab, { tab = it }, { overlay = it }, inset, navBottom, bento, health, vitality)
             } else {
                 OverlayHost(vm, current, open = { overlay = it }, close = { overlay = null })
             }
@@ -238,6 +256,15 @@ private fun RootContent(vm: MainViewModel) {
       }
       if (showIntro) LaunchIntro { showIntro = false }
     }
+
+    // New version on GitHub? Ask once the opening animation is over (at most every 6 hours).
+    val ctx = LocalContext.current
+    var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        delay(3500)
+        update = UpdateChecker.checkIfDue(ctx)
+    }
+    if (!showIntro) update?.let { UpdateDialog(it, UpdateChecker.installedVersion(ctx)) { update = null } }
 }
 
 @Composable
@@ -250,6 +277,7 @@ private fun TabsHost(
     navBottom: Dp,
     bento: Boolean,
     health: Boolean,
+    vitality: Boolean = false,
 ) {
     var showAdd by remember { mutableStateOf(false) }
     // Liquid glass (Health look): the tabs are recorded as a backdrop that the bar and button blur.
@@ -263,7 +291,9 @@ private fun TabsHost(
                 targetState = tab,
                 modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
-                    val dir = if (health) {
+                    val dir = if (vitality) {
+                        if (vitalityPos(targetState) >= vitalityPos(initialState)) 1 else -1
+                    } else if (health) {
                         if (healthPos(targetState) >= healthPos(initialState)) 1 else -1
                     } else if (targetState > initialState) 1 else -1
                     (slideInHorizontally(tween(320)) { dir * it / 6 } + fadeIn(tween(320))) togetherWith
@@ -278,7 +308,10 @@ private fun TabsHost(
                         .then(if (health && t == 0) Modifier else Modifier.statusBarsPadding()),
                 ) {
                     when (t) {
-                        0 -> TodayScreen(vm, onOpen = onOpen, onGoTab = onTab)
+                        0 -> if (vitality) VitalityHome(vm, onOpen = onOpen, onGoTab = onTab) else TodayScreen(vm, onOpen = onOpen, onGoTab = onTab)
+                        6 -> VitalityWorkouts(vm, onOpen = onOpen, onGoTab = onTab)
+                        7 -> VitalityDevices(vm)
+                        8 -> VitalityMe(vm, onOpen = onOpen, onGoTab = onTab)
                         1 -> HabitsScreen(vm, onOpen = onOpen)
                         2 -> WorkoutScreen(vm, onOpen = onOpen)
                         3 -> WaterScreen(vm, onOpen = onOpen)
@@ -289,7 +322,13 @@ private fun TabsHost(
             }
         }
         }
-        if (health) {
+        if (vitality) {
+            VitalityNavBar(
+                selected = vitalityPos(tab),
+                onSelect = { onTab(VITALITY_TO_TAB[it]) },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        } else if (health) {
             // Only these two sit outside the recorded content, so only they may read the backdrop.
             // (Glass inside the content would draw the layer into itself and crash.)
             CompositionLocalProvider(LocalBackdrop provides (if (glass) backdrop else null)) {
@@ -408,6 +447,8 @@ private fun OverlayHost(vm: MainViewModel, key: String, open: (String) -> Unit, 
             "breathe" -> BreathScreen(vm, onBack = close)
             "awards" -> AwardsScreen(vm, onBack = close)
             "run" -> RunScreen(vm, onBack = close)
+            "rundetails" -> RunDetailsScreen(id, onBack = close, onShare = { open("share:$id") })
+            "share" -> ShareScreen(vm, if (id != 0L) id else null, onBack = close)
             "library" -> LibraryScreen(vm, onBack = close, onOpen = open)
             "lib" -> LibraryDetailScreen(vm, parts.getOrNull(1) ?: "", onBack = close, onOpen = open)
             "plans" -> PlansScreen(vm, onBack = close, onOpen = open)
