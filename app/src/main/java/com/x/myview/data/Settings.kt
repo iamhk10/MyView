@@ -17,7 +17,10 @@ enum class FontOption(val label: String) {
 }
 
 /** Overall look. Health is the Google Health style (default); Midnight is silver and violet glass; Classic is the first design. */
-enum class AppLook(val label: String) { MIDNIGHT("Midnight"), CLASSIC("Classic"), BENTO("Bento"), HEALTH("Health") }
+enum class AppLook(val label: String) { MIDNIGHT("Midnight"), CLASSIC("Classic"), BENTO("Bento"), HEALTH("Health"), VITALITY("Vitality") }
+
+/** Health and Vitality share the clean "white cards on a pale sheet" components. */
+val AppLook.healthLike: Boolean get() = this == AppLook.HEALTH || this == AppLook.VITALITY
 
 /** Font for big titles and numbers (the body text uses [FontOption]). */
 enum class DisplayFont(val label: String) {
@@ -67,7 +70,7 @@ data class AppSettings(
     val celebrate: Boolean = true,
     /** Keep counting steps in the background with a quiet notification, so widgets update at once. */
     val liveSteps: Boolean = true,
-    val look: AppLook = AppLook.HEALTH,
+    val look: AppLook = AppLook.VITALITY,
     val displayFont: DisplayFont = DisplayFont.BLACK,
     /** Look of the picture-style widgets: 0 = light, 1 = dark, 2 = accent colour. */
     val widgetStyle: Int = 0,
@@ -80,6 +83,13 @@ data class AppSettings(
 /** Small settings store on top of SharedPreferences. Exposes the settings as a StateFlow. */
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("myview_settings", Context.MODE_PRIVATE)
+
+    init {
+        // v1.9: everyone gets the new Vitality look once; it can still be switched back in Settings.
+        if (!prefs.getBoolean("vitalityApplied", false)) {
+            prefs.edit().putInt("look3", AppLook.VITALITY.ordinal).putBoolean("vitalityApplied", true).apply()
+        }
+    }
 
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
@@ -106,7 +116,7 @@ class SettingsStore(context: Context) {
             haptics = prefs.getBoolean("haptics", true),
             celebrate = prefs.getBoolean("celebrate", true),
             liveSteps = prefs.getBoolean("liveSteps", true),
-            look = AppLook.values().getOrElse(prefs.getInt("look3", AppLook.HEALTH.ordinal)) { AppLook.HEALTH },
+            look = AppLook.values().getOrElse(prefs.getInt("look3", AppLook.VITALITY.ordinal)) { AppLook.VITALITY },
             displayFont = DisplayFont.values().getOrElse(prefs.getInt("displayFont", 0)) { DisplayFont.BLACK },
             widgetStyle = prefs.getInt("widgetStyle", 0).coerceIn(0, 2),
             geminiKey = prefs.getString("geminiKey", "") ?: "",
