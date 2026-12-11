@@ -133,7 +133,7 @@ fun LiveRunBanner(modifier: Modifier = Modifier, onOpen: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                (if (st.walk) "Walk" else "Run") + (if (st.status == RunStatus.PAUSED) " paused" else " in progress") + "  •  " + formatDuration(st.elapsedSec),
+                (if (st.walk) "Walk" else if (st.cycle) "Ride" else "Run") + (if (st.status == RunStatus.PAUSED) " paused" else " in progress") + "  •  " + formatDuration(st.elapsedSec),
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
             )

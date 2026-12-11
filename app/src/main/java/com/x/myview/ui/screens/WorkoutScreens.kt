@@ -63,6 +63,7 @@ import com.x.myview.domain.exerciseTotal
 import com.x.myview.ui.MainViewModel
 import com.x.myview.ui.theme.LocalLook
 import com.x.myview.data.AppLook
+import com.x.myview.data.healthLike
 import com.x.myview.ui.components.CircleIconButton
 import com.x.myview.ui.components.EXERCISE_ICON_KEYS
 import com.x.myview.ui.components.ExerciseGuideCard
@@ -97,7 +98,7 @@ fun WorkoutScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset())) {
         item {
-            ScreenHeader(if (LocalLook.current == AppLook.HEALTH) "Fitness" else "Workout", "Tap an exercise to count") {
+            ScreenHeader(if (LocalLook.current.healthLike) "Fitness" else "Workout", "Tap an exercise to count") {
                 CircleIconButton(Icons.Rounded.Add, "Add exercise", { onOpen("exedit:0") })
             }
         }
