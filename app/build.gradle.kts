@@ -13,8 +13,8 @@ android {
         applicationId = "com.x.myview"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.2.1"
+        versionCode = 9
+        versionName = "1.9.0"
         // Output file becomes MyView-release.apk
         setProperty("archivesBaseName", "MyView")
     }
@@ -74,6 +74,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.health.connect)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
