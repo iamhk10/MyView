@@ -29,6 +29,8 @@ class RunRecord(
     val calories: Int,
     /** Seconds taken for each completed kilometre. */
     val splits: List<Int>,
+    /** A bike ride (GPS speed is the same, calories use a cycling effort). */
+    val cycle: Boolean = false,
 ) {
     val avgSpeedMs: Float get() = if (durationSec > 0) distanceM / durationSec else 0f
 }
@@ -39,6 +41,7 @@ data class RunState(
     /** Seconds when [goal] is TIME, metres when DISTANCE. */
     val goalValue: Int = 0,
     val walk: Boolean = false,
+    val cycle: Boolean = false,
     /** Speak the kilometre splits out loud. */
     val voice: Boolean = false,
     val elapsedSec: Int = 0,
@@ -73,10 +76,10 @@ object RunTracker {
     @Volatile private var weightKg = 65f
     @Volatile private var kmMarkSec = 0
 
-    fun configure(goal: RunGoal, value: Int, walk: Boolean, kg: Float, voice: Boolean = false) {
+    fun configure(goal: RunGoal, value: Int, walk: Boolean, kg: Float, voice: Boolean = false, cycle: Boolean = false) {
         if (_state.value.status == RunStatus.RUNNING || _state.value.status == RunStatus.PAUSED) return
         weightKg = if (kg in 25f..250f) kg else 65f
-        _state.value = RunState(goal = goal, goalValue = value, walk = walk, voice = voice)
+        _state.value = RunState(goal = goal, goalValue = value, walk = walk && !cycle, voice = voice, cycle = cycle)
     }
 
     fun begin() {
@@ -180,10 +183,14 @@ object RunTracker {
             goal = s0.goal,
             goalValue = s0.goalValue,
             walk = s0.walk,
-            calories = caloriesFor(kmh, weightKg, sec),
+            calories = if (s0.cycle) cyclingCalories(kmh, weightKg, sec) else caloriesFor(kmh, weightKg, sec),
             splits = s0.splits,
+            cycle = s0.cycle,
         )
-        if (rec.distanceM >= 20f) RunStore.add(ctx.applicationContext, rec)
+        if (rec.distanceM >= 20f) {
+            RunStore.add(ctx.applicationContext, rec)
+            RouteStore.save(ctx.applicationContext, rec.startedAt, s0.points)
+        }
         try {
             com.x.myview.widget.WidgetUpdater.updateAllAsync(ctx)
         } catch (_: Exception) {
@@ -232,6 +239,7 @@ object RunStore {
             walk = o.optBoolean("walk", false),
             calories = o.optInt("kcal", 0),
             splits = (0 until sp.length()).map { sp.getInt(it) },
+            cycle = o.optBoolean("cyc", false),
         )
     }
 
@@ -247,6 +255,7 @@ object RunStore {
                     .put("goal", r.goal.ordinal)
                     .put("gv", r.goalValue)
                     .put("walk", r.walk)
+                    .put("cyc", r.cycle)
                     .put("kcal", r.calories)
                     .put("splits", JSONArray(r.splits)),
             )
@@ -270,5 +279,63 @@ object RunStore {
 
     private fun save(ctx: Context, list: List<RunRecord>) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, encode(list).toString()).apply()
+    }
+}
+
+
+/** What the phone is asked to do when the Run screen opens (set by the Workouts tab). */
+object RunPreset {
+    /** 0 = run, 1 = walk, 2 = ride, -1 = nothing chosen. */
+    @Volatile var mode: Int = -1
+    /** Start tracking as soon as the setup screen is shown (the big play button). */
+    @Volatile var autoStart: Boolean = false
+}
+
+/** Calories for a bike ride from the average speed (MET x body weight x hours). */
+fun cyclingCalories(kmh: Float, kg: Float, seconds: Int): Int {
+    val met = when {
+        kmh < 10f -> 4.0f
+        kmh < 16f -> 6.8f
+        kmh < 19f -> 8.0f
+        kmh < 22f -> 10.0f
+        kmh < 25f -> 12.0f
+        else -> 15.8f
+    }
+    return (met * kg * seconds / 3600f).toInt()
+}
+
+/**
+ * The shape of a finished run, kept so the "Running details" page can draw it. Only about 200 points per run
+ * are kept (the rest add nothing to a picture), and only the newest 60 routes.
+ */
+object RouteStore {
+    private const val PREFS = "myview_routes"
+    private const val MAX_ROUTES = 60
+    private const val MAX_POINTS = 200
+
+    fun save(ctx: Context, startedAt: Long, pts: List<RunPoint>) {
+        if (pts.size < 2) return
+        val step = (pts.size + MAX_POINTS - 1) / MAX_POINTS
+        val kept = pts.filterIndexed { i, _ -> i % step == 0 || i == pts.lastIndex }
+        val text = kept.joinToString(";") { "%.5f,%.5f".format(java.util.Locale.US, it.lat, it.lon) }
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val editor = prefs.edit().putString("r_$startedAt", text)
+        val keys = prefs.all.keys.filter { it.startsWith("r_") }.sortedBy { it.removePrefix("r_").toLongOrNull() ?: 0L }
+        if (keys.size >= MAX_ROUTES) keys.take(keys.size - MAX_ROUTES + 1).forEach { editor.remove(it) }
+        editor.apply()
+    }
+
+    fun load(ctx: Context, startedAt: Long): List<RunPoint> {
+        val text = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("r_$startedAt", null) ?: return emptyList()
+        return text.split(";").mapNotNull { p ->
+            val parts = p.split(",")
+            val la = parts.getOrNull(0)?.toDoubleOrNull()
+            val lo = parts.getOrNull(1)?.toDoubleOrNull()
+            if (la != null && lo != null) RunPoint(la, lo) else null
+        }
+    }
+
+    fun delete(ctx: Context, startedAt: Long) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("r_$startedAt").apply()
     }
 }

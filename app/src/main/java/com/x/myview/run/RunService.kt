@@ -107,7 +107,7 @@ class RunService : Service(), LocationListener {
                 if (s.voice && ttsReady && s.status == RunStatus.RUNNING) {
                     if (!spokeStart) {
                         spokeStart = true
-                        speak(if (s.walk) "Walk started. Have a good one." else "Run started. Have a good one.")
+                        speak(if (s.walk) "Walk started. Have a good one." else if (s.cycle) "Ride started. Have a good one." else "Run started. Have a good one.")
                     }
                     while (spokenKm < s.splits.size) {
                         val sec = s.splits[spokenKm]
@@ -150,7 +150,7 @@ class RunService : Service(), LocationListener {
             String.format(Locale.US, "%s  •  %.1f km/h", distLabel(s.distanceM), speedKmh(s.speedMs))
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle(if (s.walk) "Walking  $time" else "Running  $time")
+            .setContentTitle(if (s.walk) "Walking  $time" else if (s.cycle) "Cycling  $time" else "Running  $time")
             .setContentText(text)
             .setContentIntent(openRunPending())
             .setOngoing(true)
