@@ -12,6 +12,7 @@ class MyViewApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        com.x.myview.watch.WatchStore.init(this)
         Reminders.ensureChannels(this)
         Reminders.scheduleAllAsync(this)
         if (container.stepTracker.isSupported) {
