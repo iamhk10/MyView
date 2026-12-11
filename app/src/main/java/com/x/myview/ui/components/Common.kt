@@ -53,6 +53,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.drawBehind
 import com.x.myview.data.AppLook
+import com.x.myview.data.healthLike
 import com.x.myview.ui.theme.DeepViolet
 import com.x.myview.ui.theme.LocalGlass
 import com.x.myview.ui.theme.LocalIsDark
@@ -76,7 +77,7 @@ fun ScreenHeader(
     titleSize: TextUnit = TextUnit.Unspecified,
     actions: @Composable () -> Unit = {},
 ) {
-    val cleanLook = LocalLook.current == AppLook.BENTO || LocalLook.current == AppLook.HEALTH
+    val cleanLook = LocalLook.current == AppLook.BENTO || LocalLook.current.healthLike
     if (cleanLook) {
         // Borderless header: small muted line above a bold title, the action button on the right.
         Row(
@@ -96,7 +97,7 @@ fun ScreenHeader(
                 Text(
                     title,
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = if (LocalLook.current == AppLook.HEALTH) FontWeight.Medium else FontWeight.Bold,
+                    fontWeight = if (LocalLook.current.healthLike) FontWeight.Medium else FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -126,7 +127,7 @@ fun ScreenHeader(
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    if (LocalLook.current == AppLook.HEALTH) {
+    if (LocalLook.current.healthLike) {
         Text(
             text,
             modifier = modifier.padding(start = 22.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
@@ -186,7 +187,7 @@ fun MvCard(
     val midnight = LocalLook.current == AppLook.MIDNIGHT
     val scheme = MaterialTheme.colorScheme
     val press = if (onClick != null) Modifier.bounceClick(onClick) else Modifier
-    if (LocalLook.current == AppLook.HEALTH) {
+    if (LocalLook.current.healthLike) {
         // Health: white card with a thin soft border and very round corners.
         val healthShape = RoundedCornerShape(28.dp)
         val glassOn = LocalGlass.current
@@ -247,7 +248,7 @@ fun MvCard(
 /** Highlight card tinted with the accent colour, used for the main summary on the Today screen. */
 @Composable
 fun GradientCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    if (LocalLook.current == AppLook.HEALTH) {
+    if (LocalLook.current.healthLike) {
         val tonalShape = RoundedCornerShape(28.dp)
         Box(
             modifier
@@ -543,7 +544,7 @@ fun StatTile(
     onClick: (() -> Unit)? = null,
 ) {
     val bento = LocalLook.current == AppLook.BENTO
-    if (LocalLook.current == AppLook.HEALTH) {
+    if (LocalLook.current.healthLike) {
         // Pastel tile: the colour tints the whole card, text stays dark.
         val dark = LocalIsDark.current
         val surface = MaterialTheme.colorScheme.background

@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.x.myview.data.AppLook
+import com.x.myview.data.healthLike
 import com.x.myview.ui.theme.LocalGlass
 import com.x.myview.ui.theme.LocalIsDark
 import com.x.myview.ui.theme.LocalLook
@@ -143,7 +144,7 @@ fun GlassSurface(
     val dark = LocalIsDark.current
     val scheme = MaterialTheme.colorScheme
     val base = scheme.surfaceContainerHigh
-    val look = if (LocalLook.current == AppLook.HEALTH) {
+    val look = if (LocalLook.current.healthLike) {
         if (glass) {
             // Health + liquid glass: blurred, tinted, with a bright rim.
             Modifier.liquidGlass(shape, scheme.primaryContainer.copy(alpha = if (dark) 0.45f else 0.40f), blur = 16.dp)
@@ -201,8 +202,8 @@ fun CircleIconButton(
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = if (LocalLook.current == AppLook.BENTO || LocalLook.current == AppLook.HEALTH) 40.dp else 44.dp,
-    tint: Color = if (LocalLook.current == AppLook.HEALTH) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+    size: Dp = if (LocalLook.current == AppLook.BENTO || LocalLook.current.healthLike) 40.dp else 44.dp,
+    tint: Color = if (LocalLook.current.healthLike) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
 ) {
     GlassSurface(modifier.size(size), CircleShape, flat = LocalLook.current == AppLook.BENTO) {
         Box(
@@ -229,7 +230,7 @@ fun Modifier.appBackground(): Modifier {
     val midnight = LocalLook.current == AppLook.MIDNIGHT
     val strength = if (dark) (if (midnight) 0.22f else 0.30f) else 0.22f
     val strength2 = if (dark) (if (midnight) 0.26f else 0.16f) else 0.12f
-    if (LocalLook.current == AppLook.HEALTH && LocalGlass.current) {
+    if (LocalLook.current.healthLike && LocalGlass.current) {
         // Soft colour blobs behind everything, so the glass has something to bend and tint.
         val a = if (dark) 0.22f else 0.34f
         return this.drawBehind {
@@ -249,7 +250,7 @@ fun Modifier.appBackground(): Modifier {
             blob(Color(0xFFFF9A5A), 0.85f, 0.25f, 0.45f, a * 0.7f)
         }
     }
-    if (LocalLook.current == AppLook.BENTO || LocalLook.current == AppLook.HEALTH) return this.drawBehind { drawRect(bg) }
+    if (LocalLook.current == AppLook.BENTO || LocalLook.current.healthLike) return this.drawBehind { drawRect(bg) }
     return this.drawBehind {
         drawRect(bg)
         drawRect(
