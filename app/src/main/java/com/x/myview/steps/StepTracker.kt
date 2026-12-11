@@ -37,8 +37,19 @@ class StepTracker(private val context: Context) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) ==
             PackageManager.PERMISSION_GRANTED
 
-    private val _steps = MutableStateFlow(load())
-    /** epoch day -> steps counted that day. */
+    /** Steps counted by this phone's own sensor, per day. */
+    private var own: Map<Long, Int> = load()
+    /** Steps reported by a connected watch (through Health Connect), per day. */
+    private var ext: Map<Long, Int> = loadExt()
+
+    private fun combined(): Map<Long, Int> {
+        val out = HashMap(own)
+        for ((d, n) in ext) if (n > (out[d] ?: 0)) out[d] = n
+        return out
+    }
+
+    private val _steps = MutableStateFlow(combined())
+    /** epoch day -> steps counted that day (the larger of the phone and the watch, so nothing is added twice). */
     val steps: StateFlow<Map<Long, Int>> = _steps.asStateFlow()
 
     fun stepsFor(day: Long): Int = _steps.value[day] ?: 0
@@ -52,12 +63,34 @@ class StepTracker(private val context: Context) {
     fun replaceDays(days: Map<Long, Int>) {
         val today = todayEpochDay()
         val merged = HashMap(days)
-        merged[today] = maxOf(days[today] ?: 0, _steps.value[today] ?: 0)
+        merged[today] = maxOf(days[today] ?: 0, own[today] ?: 0)
         val editor = prefs.edit()
         for (key in prefs.all.keys) if (key.startsWith("d_")) editor.remove(key)
         for ((day, n) in merged) if (n > 0) editor.putInt("d_$day", n)
         editor.apply()
-        _steps.value = merged.filterValues { it > 0 }
+        own = merged.filterValues { it > 0 }
+        _steps.value = combined()
+    }
+
+    private fun loadExt(): Map<Long, Int> {
+        val cutoff = todayEpochDay() - 3650
+        val map = HashMap<Long, Int>()
+        for ((key, value) in prefs.all) {
+            if (key.startsWith("x_") && value is Int) {
+                val day = key.removePrefix("x_").toLongOrNull() ?: continue
+                if (day >= cutoff) map[day] = value
+            }
+        }
+        return map
+    }
+
+    /** A watch reported [steps] for [day]. Kept next to the phone's own count; the larger one is shown. */
+    @Synchronized
+    fun setExternal(day: Long, steps: Int) {
+        if (steps <= 0 || ext[day] == steps) return
+        prefs.edit().putInt("x_$day", steps).apply()
+        ext = ext + (day to steps)
+        _steps.value = combined()
     }
 
     private fun load(): Map<Long, Int> {
@@ -84,9 +117,10 @@ class StepTracker(private val context: Context) {
         if (delta > 60000) delta = 0       // an impossible jump, ignore it
         val editor = prefs.edit().putLong("raw", raw)
         if (delta > 0) {
-            val total = (_steps.value[today] ?: 0) + delta.toInt()
+            val total = (own[today] ?: 0) + delta.toInt()
             editor.putInt("d_$today", total)
-            _steps.value = _steps.value + (today to total)
+            own = own + (today to total)
+            _steps.value = combined()
         }
         editor.apply()
     }

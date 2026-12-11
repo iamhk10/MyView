@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import com.x.myview.data.AppLook
+import com.x.myview.data.healthLike
 import com.x.myview.data.AppSettings
 import com.x.myview.data.DisplayFont
 import com.x.myview.data.FontOption
@@ -70,6 +71,13 @@ val StepsTeal = Color(0xFF3DD6C6)
 /** The one accent of the Bento look: Electric Indigo, used for the main action and active states only. */
 val ElectricIndigo = Color(0xFF6366F1)
 
+/** Vitality look: one warm orange accent, a green for "go", and a ring colour for each daily number. */
+val VitalityOrange = Color(0xFFFF7A1A)
+val VitalityGreen = Color(0xFF2ECC71)
+val VitalityAmber = Color(0xFFFFB020)
+val VitalityRed = Color(0xFFFF4D4F)
+val VitalityBlue = Color(0xFF3B82F6)
+
 val LocalIsDark = staticCompositionLocalOf { true }
 
 /** Which overall look is active (cards, background and titles change with it). */
@@ -87,7 +95,7 @@ val BlackFont: FontFamily = FontFamily(Typeface.create("sans-serif-black", Typef
 
 /** Big numbers use the condensed font, except in the Bento look which keeps one clean sans-serif. */
 @Composable
-fun statFont(): FontFamily? = if (LocalLook.current == AppLook.BENTO || LocalLook.current == AppLook.HEALTH) null else NumberFont
+fun statFont(): FontFamily? = if (LocalLook.current == AppLook.BENTO || LocalLook.current.healthLike) null else NumberFont
 
 /** Whether taps give a small vibration (a setting). */
 val LocalHapticsOn = staticCompositionLocalOf { true }
@@ -220,6 +228,74 @@ private fun buildHealthScheme(dark: Boolean, amoled: Boolean): ColorScheme {
             surfaceContainer = Color(0xFFF0F4F9),
             surfaceContainerHigh = Color(0xFFE9EEF6),
             surfaceContainerHighest = Color(0xFFDDE3EA),
+            error = Color(0xFFB3261E),
+        )
+    }
+}
+
+/** Vitality look: orange accent, light grey sheet with white cards (dark: charcoal with slate cards). */
+private fun buildVitalityScheme(dark: Boolean, amoled: Boolean): ColorScheme {
+    val accent = VitalityOrange
+    return if (dark) {
+        val bg = if (amoled) Color.Black else Color(0xFF111114)
+        val card = Color(0xFF1C1C21)
+        darkColorScheme(
+            primary = Color(0xFFFF8A3D),
+            onPrimary = Color(0xFF331400),
+            primaryContainer = Color(0xFF4A2406),
+            onPrimaryContainer = Color(0xFFFFDCC2),
+            secondary = VitalityGreen,
+            onSecondary = Color(0xFF00210F),
+            secondaryContainer = Color(0xFF123A24),
+            onSecondaryContainer = Color(0xFFC4F2D4),
+            tertiary = Color(0xFFFFC857),
+            onTertiary = Color(0xFF3A2A00),
+            tertiaryContainer = Color(0xFF4A3A10),
+            onTertiaryContainer = Color(0xFFFFE9B5),
+            background = bg,
+            onBackground = Color(0xFFF2F2F5),
+            surface = bg,
+            onSurface = Color(0xFFF2F2F5),
+            surfaceVariant = Color(0xFF2A2A31),
+            onSurfaceVariant = Color(0xFFB4B4BE),
+            surfaceTint = accent,
+            outline = Color(0xFF7C7C88),
+            outlineVariant = Color(0xFF2A2A31),
+            surfaceContainerLowest = Color(0xFF0C0C0F),
+            surfaceContainerLow = Color(0xFF17171B),
+            surfaceContainer = Color(0xFF1A1A1F),
+            surfaceContainerHigh = card,
+            surfaceContainerHighest = Color(0xFF26262C),
+            error = Color(0xFFFFB4AB),
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFFF26A00),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFFFE3CC),
+            onPrimaryContainer = Color(0xFF4A2000),
+            secondary = Color(0xFF1FAE5C),
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFD5F5E1),
+            onSecondaryContainer = Color(0xFF00391A),
+            tertiary = Color(0xFFE59A00),
+            onTertiary = Color.White,
+            tertiaryContainer = Color(0xFFFFEFC7),
+            onTertiaryContainer = Color(0xFF3F2C00),
+            background = Color(0xFFF4F5F7),
+            onBackground = Color(0xFF17171C),
+            surface = Color(0xFFF4F5F7),
+            onSurface = Color(0xFF17171C),
+            surfaceVariant = Color(0xFFE7E8EC),
+            onSurfaceVariant = Color(0xFF666A75),
+            surfaceTint = accent,
+            outline = Color(0xFF9A9DA8),
+            outlineVariant = Color(0xFFE7E8EC),
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = Color(0xFFFAFAFB),
+            surfaceContainer = Color(0xFFF7F7F9),
+            surfaceContainerHigh = Color.White,
+            surfaceContainerHighest = Color(0xFFECEDF1),
             error = Color(0xFFB3261E),
         )
     }
@@ -383,7 +459,8 @@ fun MyViewTheme(settings: AppSettings, content: @Composable () -> Unit) {
         ThemeMode.DARK, ThemeMode.AMOLED -> true
     }
     val amoled = settings.themeMode == ThemeMode.AMOLED
-    val health = settings.look == AppLook.HEALTH
+    val health = settings.look.healthLike
+    val vitality = settings.look == AppLook.VITALITY
     val bento = settings.look == AppLook.BENTO
     val useWallpaper = settings.dynamicColor && !bento && !health && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
@@ -395,7 +472,8 @@ fun MyViewTheme(settings: AppSettings, content: @Composable () -> Unit) {
         if (amoled) base.toAmoled() else base
     } else {
         remember(seed, dark, amoled, settings.look) {
-            if (health) buildHealthScheme(dark, amoled)
+            if (vitality) buildVitalityScheme(dark, amoled)
+            else if (health) buildHealthScheme(dark, amoled)
             else if (bento) buildBentoScheme(dark, amoled)
             else buildScheme(seed, dark, amoled, settings.look == AppLook.MIDNIGHT)
         }

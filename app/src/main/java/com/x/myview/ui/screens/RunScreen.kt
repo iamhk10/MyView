@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ import com.x.myview.run.RunRecord
 import com.x.myview.run.RunService
 import com.x.myview.run.RunState
 import com.x.myview.run.RunStatus
+import com.x.myview.run.RunPreset
 import com.x.myview.run.RunStore
 import com.x.myview.run.RunTracker
 import com.x.myview.run.buildCoachPrompt
@@ -111,9 +113,9 @@ fun RunScreen(vm: MainViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         BackHeader(
             when (st.status) {
-                RunStatus.IDLE -> "Run and walk"
+                RunStatus.IDLE -> "Run, walk and ride"
                 RunStatus.DONE -> "Run complete"
-                else -> if (st.walk) "Walking" else "Running"
+                else -> if (st.walk) "Walking" else if (st.cycle) "Cycling" else "Running"
             },
             onBack,
         )
@@ -170,7 +172,8 @@ fun RunScreen(vm: MainViewModel, onBack: () -> Unit) {
 private fun RunSetup(vm: MainViewModel, kg: Float, geminiKey: String) {
     val ctx = LocalContext.current
     val settings by vm.settings.collectAsState()
-    var walk by rememberSaveable { mutableStateOf(false) }
+    var walk by rememberSaveable { mutableStateOf(RunPreset.mode == 1) }
+    var cycle by rememberSaveable { mutableStateOf(RunPreset.mode == 2) }
     var goalIdx by rememberSaveable { mutableIntStateOf(0) }
     var minutes by rememberSaveable { mutableIntStateOf(20) }
     var distM by rememberSaveable { mutableIntStateOf(5000) }
@@ -198,7 +201,7 @@ private fun RunSetup(vm: MainViewModel, kg: Float, geminiKey: String) {
                 RunGoal.DISTANCE -> distM
                 RunGoal.FREE -> 0
             }
-            RunTracker.configure(goal, value, walk, kg, settings.voiceCoach)
+            RunTracker.configure(goal, value, walk, kg, settings.voiceCoach, cycle)
             RunTracker.begin()
             RunService.start(ctx)
         }
@@ -208,6 +211,29 @@ private fun RunSetup(vm: MainViewModel, kg: Float, geminiKey: String) {
             begin()
         } else {
             Toast.makeText(ctx, "Precise location permission is needed to track a run", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val startClick: () -> Unit = {
+        val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine) {
+            begin()
+        } else {
+            val perms = ArrayList<String>()
+            perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            perms.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) perms.add(Manifest.permission.POST_NOTIFICATIONS)
+            launcher.launch(perms.toTypedArray())
+        }
+    }
+    // The big play button on the Workouts tab opens this screen and starts straight away.
+    LaunchedEffect(Unit) {
+        if (RunPreset.autoStart) {
+            RunPreset.autoStart = false
+            RunPreset.mode = -1
+            startClick()
+        } else {
+            RunPreset.mode = -1
         }
     }
 
@@ -243,8 +269,9 @@ private fun RunSetup(vm: MainViewModel, kg: Float, geminiKey: String) {
         SectionTitle("Activity")
         Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             ChipFlow {
-                ChoiceChip("Run", !walk, { walk = false })
-                ChoiceChip("Walk", walk, { walk = true })
+                ChoiceChip("Run", !walk && !cycle, { walk = false; cycle = false })
+                ChoiceChip("Walk", walk, { walk = true; cycle = false })
+                ChoiceChip("Ride", cycle, { cycle = true; walk = false })
             }
         }
 
@@ -315,20 +342,9 @@ private fun RunSetup(vm: MainViewModel, kg: Float, geminiKey: String) {
 
         Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Button(
-                onClick = {
-                    val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                    if (fine) {
-                        begin()
-                    } else {
-                        val perms = ArrayList<String>()
-                        perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
-                        perms.add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                        if (Build.VERSION.SDK_INT >= 33) perms.add(Manifest.permission.POST_NOTIFICATIONS)
-                        launcher.launch(perms.toTypedArray())
-                    }
-                },
+                onClick = startClick,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (walk) "Start walk" else "Start run") }
+            ) { Text(if (walk) "Start walk" else if (cycle) "Start ride" else "Start run") }
         }
         Box(Modifier.padding(horizontal = 20.dp)) {
             Text(
@@ -501,7 +517,7 @@ private fun RunResultBody(rec: RunRecord, points: List<RunPoint>, key: String, b
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             SimpleDateFormat("EEE, d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(rec.startedAt)) +
-                (if (rec.walk) "  •  Walk" else "  •  Run"),
+                (if (rec.walk) "  •  Walk" else if (rec.cycle) "  •  Ride" else "  •  Run"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -546,7 +562,7 @@ private fun RunResultBody(rec: RunRecord, points: List<RunPoint>, key: String, b
                 val text = String.format(
                     Locale.US,
                     "I %s %s in %s (avg %.1f km/h, pace %s /km) with MyView.",
-                    if (rec.walk) "walked" else "ran", distLabel(rec.distanceM), formatDuration(rec.durationSec),
+                    if (rec.walk) "walked" else if (rec.cycle) "rode" else "ran", distLabel(rec.distanceM), formatDuration(rec.durationSec),
                     speedKmh(rec.avgSpeedMs), paceText(rec.avgSpeedMs),
                 )
                 try {
