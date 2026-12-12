@@ -122,7 +122,7 @@ fun UpdateDialog(info: UpdateInfo, installed: String, onDismiss: () -> Unit) {
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .height(150.dp)
+                            .height(190.dp)
                             .clip(RoundedCornerShape(18.dp))
                             .background(scheme.onSurface.copy(alpha = 0.05f))
                             .verticalScroll(rememberScrollState())

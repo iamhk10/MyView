@@ -99,10 +99,15 @@ object UpdateChecker {
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("skip", version).apply()
     }
 
-    /** Release notes are Markdown; keep plain lines for the popup. */
+    /** Release notes are Markdown; turn them into plain lines with bullets for the pop-up. */
     private fun cleanNotes(raw: String): String = raw.lines()
-        .map { it.trim().removePrefix("#").removePrefix("#").removePrefix("#").trim().replace("**", "").replace("`", "") }
-        .filter { it.isNotBlank() && !it.startsWith("Full Changelog", ignoreCase = true) }
-        .take(12)
+        .map { it.trim() }
+        .filter { it.isNotBlank() && !it.startsWith("Full Changelog", ignoreCase = true) && !it.startsWith("**Full Changelog", ignoreCase = true) }
+        .map { line ->
+            val bullet = line.startsWith("- ") || line.startsWith("* ")
+            val text = line.trimStart('#', '-', '*', ' ').replace("**", "").replace("`", "").trim()
+            if (bullet) "\u2022 $text" else text
+        }
+        .take(20)
         .joinToString("\n")
 }
