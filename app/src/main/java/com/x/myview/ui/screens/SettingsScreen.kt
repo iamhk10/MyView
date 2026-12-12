@@ -60,13 +60,16 @@ import com.x.myview.util.formatSleep
 import com.x.myview.util.formatSteps
 
 @Composable
-fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
+fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, section: Int = 0, onOpen: (String) -> Unit = {}) {
+    // section 1 = the left menu (look and feel of the app), 2 = the right menu (goals, reminders, shortcuts), 0 = everything.
+    val showLook = section != 2
+    val showMore = section != 1
     val s by vm.settings.collectAsState()
     val askNotifications = rememberNotificationRequest()
     val wallpaperOn = s.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     Column(Modifier.fillMaxSize()) {
-        BackHeader("Settings", onBack)
+        BackHeader(when (section) { 1 -> "Menu"; 2 -> "Controls"; else -> "Settings" }, onBack)
         Column(
             Modifier
                 .weight(1f)
@@ -74,6 +77,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp),
         ) {
+            if (showLook) {
             SectionTitle("Theme")
             MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -83,54 +87,21 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                         ChoiceChip("Dark", s.themeMode == ThemeMode.DARK, { vm.updateSettings { it.copy(themeMode = ThemeMode.DARK) } })
                         ChoiceChip("AMOLED", s.themeMode == ThemeMode.AMOLED, { vm.updateSettings { it.copy(themeMode = ThemeMode.AMOLED) } })
                     }
-                    Text("Look", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    ChipFlow {
-                        AppLook.values().forEach { l ->
-                            ChoiceChip(l.label, s.look == l, { vm.updateSettings { it.copy(look = l) } })
-                        }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ACCENTS.chunked(5).forEachIndexed { rowIndex, row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                row.forEachIndexed { i, a ->
-                                    val index = rowIndex * 5 + i
-                                    val on = index == s.accentIndex && !wallpaperOn
-                                    Box(
-                                        Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(a.color)
-                                            .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                                            .bounceClick { vm.updateSettings { it.copy(accentIndex = index, dynamicColor = false) } },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        SwitchRow("Wallpaper colours", "Use your phone's colours (Android 12+)", s.dynamicColor) { v ->
-                            vm.updateSettings { it.copy(dynamicColor = v) }
-                        }
-                    }
                     SwitchRow("Liquid glass", "Translucent floating bar and buttons", s.glass) { v ->
                         vm.updateSettings { it.copy(glass = v) }
                     }
                 }
             }
 
-            SectionTitle("Text")
+            SectionTitle("Font")
             MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Font style", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Font", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     ChipFlow {
                         FontOption.values().forEach { f ->
-                            ChoiceChip(f.label, s.fontOption == f, { vm.updateSettings { it.copy(fontOption = f) } })
-                        }
-                    }
-                    Text("Heading font", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    ChipFlow {
-                        DisplayFont.values().forEach { f ->
-                            ChoiceChip(f.label, s.displayFont == f, { vm.updateSettings { it.copy(displayFont = f) } })
+                            ChoiceChip(f.label, s.fontOption == f, {
+                                vm.updateSettings { it.copy(fontOption = f, displayFont = if (f == FontOption.SERIF) DisplayFont.SERIF else DisplayFont.BLACK) }
+                            })
                         }
                     }
                     Text("Text size", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -146,6 +117,8 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     )
                 }
             }
+
+            AiCoachSettings(vm)
 
             SectionTitle("Widgets")
             MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -164,8 +137,6 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
 
-            AiCoachSettings(vm)
-
             SectionTitle("Feel")
             MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -177,7 +148,9 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     }
                 }
             }
+            }
 
+            if (showMore) {
             SectionTitle("Daily goals")
             MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -235,7 +208,25 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     )
                 }
             }
+            }
 
+            if (section == 2) {
+                SectionTitle("Shortcuts")
+                MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Column(Modifier.padding(8.dp)) {
+                        listOf("profile" to "My profile and body check", "report" to "Weekly and monthly report", "backup" to "Backup and restore").forEach { (key, label) ->
+                            Text(
+                                label,
+                                Modifier.fillMaxWidth().bounceClick { onOpen(key) }.padding(horizontal = 12.dp, vertical = 14.dp),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (showLook) {
             SectionTitle("About")
             MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -247,9 +238,9 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                             .clip(RoundedCornerShape(24.dp)),
                     )
                     Text("MyView", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Version 1.2.1", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Version ${com.x.myview.util.UpdateChecker.installedVersion(androidx.compose.ui.platform.LocalContext.current)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "Habits, workouts, water, steps, sleep, weight and mood in one place. Every feature is free. Your data stays on your phone; the app has no internet access.",
+                        "Habits, workouts, water, steps, sleep, weight and mood in one place. Every feature is free. Your data stays on your phone. MyView goes online only to check for updates, and for the AI coach if you add a key.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -257,6 +248,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     Text("Developer", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ShimmerName("ΣTΣЯПITY")
                 }
+            }
             }
         }
     }

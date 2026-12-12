@@ -114,6 +114,9 @@ import com.x.myview.ui.screens.WorkoutScreen
 import com.x.myview.ui.theme.LocalBottomInset
 import com.x.myview.ui.theme.MyViewTheme
 import com.x.myview.ui.components.UpdateDialog
+import com.x.myview.ui.vitality.LocalVitalityMenus
+import com.x.myview.ui.vitality.ProfileScreen
+import com.x.myview.ui.vitality.ReportScreen
 import com.x.myview.ui.vitality.RunDetailsScreen
 import com.x.myview.ui.vitality.ShareScreen
 import com.x.myview.ui.vitality.VITALITY_BAR_SPACE
@@ -247,7 +250,11 @@ private fun RootContent(vm: MainViewModel) {
             label = "overlay",
         ) { current ->
             if (current == null) {
-                TabsHost(vm, tab, { tab = it }, { overlay = it }, inset, navBottom, bento, health, vitality)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalVitalityMenus provides { which: Int -> overlay = "menu:$which" },
+                ) {
+                    TabsHost(vm, tab, { tab = it }, { overlay = it }, inset, navBottom, bento, health, vitality)
+                }
             } else {
                 OverlayHost(vm, current, open = { overlay = it }, close = { overlay = null })
             }
@@ -442,6 +449,9 @@ private fun OverlayHost(vm: MainViewModel, key: String, open: (String) -> Unit, 
     ) {
         when (parts[0]) {
             "settings" -> SettingsScreen(vm, onBack = close)
+            "menu" -> SettingsScreen(vm, onBack = close, section = id.toInt(), onOpen = open)
+            "profile" -> ProfileScreen(vm, onBack = close)
+            "report" -> ReportScreen(vm, onBack = close)
             "steps" -> StepsScreen(vm, onBack = close, onHistory = { open("history:steps") })
             "focus" -> FocusScreen(vm, onBack = close)
             "breathe" -> BreathScreen(vm, onBack = close)

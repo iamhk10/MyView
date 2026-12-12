@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -116,18 +118,42 @@ fun VBadge(icon: ImageVector, tint: Color, size: Int = 40) {
     ) { Icon(icon, null, tint = tint, modifier = Modifier.size((size * 0.55f).dp)) }
 }
 
-/** Page title with a small line above and optional actions on the right. */
+/** Opens the left menu (1: theme, font, key, widgets, feel, about) or the right one (2: goals, reminders, shortcuts). */
+val LocalVitalityMenus = androidx.compose.runtime.staticCompositionLocalOf<(Int) -> Unit> { {} }
+
+/**
+ * Page title row: three-line button on the left (appearance menu), the title, optional actions, and a
+ * gradient sparkle button on the right (everything else).
+ */
 @Composable
 fun VTitle(title: String, sub: String? = null, actions: @Composable () -> Unit = {}) {
+    val menus = LocalVitalityMenus.current
+    val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            Modifier.size(42.dp).bounceClick { menus(1) }.background(scheme.surfaceContainerHigh, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(androidx.compose.material.icons.Icons.Rounded.Menu, "Menu", tint = scheme.onSurface, modifier = Modifier.size(22.dp)) }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(title, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
+            Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = scheme.onBackground, maxLines = 1)
         }
         actions()
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier
+                .size(42.dp)
+                .bounceClick { menus(2) }
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFFFB020), Color(0xFFFF5A1F), Color(0xFFE63D6B))),
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) { Icon(androidx.compose.material.icons.Icons.Rounded.AutoAwesome, "Controls", tint = Color.White, modifier = Modifier.size(22.dp)) }
     }
 }
 

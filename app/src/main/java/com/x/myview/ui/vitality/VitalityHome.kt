@@ -141,11 +141,6 @@ fun VitalityHome(vm: MainViewModel, onOpen: (String) -> Unit, onGoTab: (Int) -> 
                 Modifier.size(42.dp).bounceClick { onOpen("share") }.background(scheme.surfaceContainerHigh, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.Share, "Share", tint = scheme.onSurface, modifier = Modifier.size(20.dp)) }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.size(42.dp).bounceClick { onOpen("settings") }.background(scheme.surfaceContainerHigh, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Settings, "Settings", tint = scheme.onSurface, modifier = Modifier.size(20.dp)) }
         }
 
         if (run.status == com.x.myview.run.RunStatus.RUNNING || run.status == com.x.myview.run.RunStatus.PAUSED) {

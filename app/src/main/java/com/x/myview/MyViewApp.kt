@@ -13,6 +13,7 @@ class MyViewApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         com.x.myview.watch.WatchStore.init(this)
+        com.x.myview.data.ProfileStore.init(this)
         Reminders.ensureChannels(this)
         Reminders.scheduleAllAsync(this)
         if (container.stepTracker.isSupported) {

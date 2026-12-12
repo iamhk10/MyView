@@ -35,7 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.x.myview.ui.MainViewModel
 import com.x.myview.ui.components.MvCard
+import com.x.myview.ui.components.HourBars
 import com.x.myview.ui.components.ProgressRing
+import com.x.myview.ui.components.hourLabel
+import com.x.myview.ui.components.peakHour
 import com.x.myview.ui.components.SectionTitle
 import com.x.myview.ui.components.WeekBars
 import com.x.myview.ui.theme.StepsTeal
@@ -186,6 +189,29 @@ fun StepsScreen(vm: MainViewModel, onBack: () -> Unit, onHistory: () -> Unit = {
                 StatPill(String.format(Locale.US, "%.2f km", km), "Distance (approx.)", Modifier.weight(1f))
                 StatPill("$kcal", "Calories (approx.)", Modifier.weight(1f))
                 StatPill("${(todaySteps * 100 / goal.coerceAtLeast(1)).coerceAtMost(999)}%", "Of goal", Modifier.weight(1f))
+            }
+            SectionTitle("Time-wise: steps by hour")
+            var hourDay by remember { mutableIntStateOf(0) }
+            val hourly = remember(today, hourDay, steps) { vm.stepsByHour(today - hourDay) }
+            val hourPeak = peakHour(hourly)
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ChoiceChip("Today", hourDay == 0, { hourDay = 0 })
+                ChoiceChip("Yesterday", hourDay == 1, { hourDay = 1 })
+            }
+            MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Column(Modifier.padding(14.dp)) {
+                    HourBars(hourly, StepsTeal)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (hourPeak < 0) "No hourly data for this day yet. Hours fill in as you walk."
+                        else "Most active around ${hourLabel(hourPeak)} (${formatSteps(hourly[hourPeak])} steps in that hour). Counted so far: ${formatSteps(hourly.sum())}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             SectionTitle("Last 7 days")
             MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
