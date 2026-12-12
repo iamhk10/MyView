@@ -88,9 +88,9 @@ val Silver = Color(0xFFDADDE9)
 val DeepViolet = Color(0xFF241257)
 
 /** Fonts for a few special places (Android ships them all, nothing is downloaded). */
-val ScriptFont: FontFamily = FontFamily(Typeface.create("cursive", Typeface.BOLD))
+val ScriptFont: FontFamily = FontFamily(Typeface.create("serif", Typeface.BOLD_ITALIC))
 val QuoteFont: FontFamily = FontFamily(Typeface.create("serif", Typeface.ITALIC))
-val NumberFont: FontFamily = FontFamily(Typeface.create("sans-serif-condensed", Typeface.BOLD))
+val NumberFont: FontFamily = FontFamily(Typeface.create("sans-serif", Typeface.BOLD))
 val BlackFont: FontFamily = FontFamily(Typeface.create("sans-serif-black", Typeface.NORMAL))
 
 /** Big numbers use the condensed font, except in the Bento look which keeps one clean sans-serif. */
@@ -103,21 +103,12 @@ val LocalHapticsOn = staticCompositionLocalOf { true }
 /** Font families that every Android phone already has. */
 fun fontFamilyFor(option: FontOption): FontFamily = when (option) {
     FontOption.DEFAULT -> FontFamily.Default
-    FontOption.MEDIUM -> FontFamily(Typeface.create("sans-serif-medium", Typeface.NORMAL))
-    FontOption.CONDENSED -> FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))
-    FontOption.LIGHT -> FontFamily(Typeface.create("sans-serif-light", Typeface.NORMAL))
     FontOption.SERIF -> FontFamily.Serif
-    FontOption.MONO -> FontFamily.Monospace
 }
 
 fun displayFamilyFor(option: DisplayFont, text: FontFamily): FontFamily = when (option) {
     DisplayFont.BLACK -> BlackFont
-    DisplayFont.CONDENSED -> NumberFont
     DisplayFont.SERIF -> FontFamily(Typeface.create("serif", Typeface.BOLD))
-    DisplayFont.SCRIPT -> ScriptFont
-    DisplayFont.CASUAL -> FontFamily(Typeface.create("casual", Typeface.NORMAL))
-    DisplayFont.SMALL_CAPS -> FontFamily(Typeface.create("sans-serif-smallcaps", Typeface.NORMAL))
-    DisplayFont.SAME -> text
 }
 
 /**

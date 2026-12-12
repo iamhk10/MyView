@@ -7,13 +7,10 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AMOLED }
 
+/** The app has two fonts only: the phone's default and a serif. */
 enum class FontOption(val label: String) {
     DEFAULT("Default"),
-    MEDIUM("Medium"),
-    CONDENSED("Condensed"),
-    LIGHT("Light"),
     SERIF("Serif"),
-    MONO("Mono"),
 }
 
 /** Overall look. Health is the Google Health style (default); Midnight is silver and violet glass; Classic is the first design. */
@@ -24,13 +21,8 @@ val AppLook.healthLike: Boolean get() = this == AppLook.HEALTH || this == AppLoo
 
 /** Font for big titles and numbers (the body text uses [FontOption]). */
 enum class DisplayFont(val label: String) {
-    BLACK("Black"),
-    CONDENSED("Condensed"),
+    BLACK("Default"),
     SERIF("Serif"),
-    SCRIPT("Script"),
-    CASUAL("Casual"),
-    SMALL_CAPS("Small caps"),
-    SAME("Same as text"),
 }
 
 enum class TextSize(val label: String, val scale: Float) {
@@ -99,7 +91,7 @@ class SettingsStore(context: Context) {
         return AppSettings(
             themeMode = mode,
             accentIndex = prefs.getInt("accentIndex", 0),
-            dynamicColor = prefs.getBoolean("dynamicColor", false),
+            dynamicColor = false,
             glass = prefs.getBoolean("glass", false),
             waterGoalMl = prefs.getInt("waterGoalMl", 2500).coerceIn(500, 8000),
             glassMl = prefs.getInt("glassMl", 250).coerceIn(50, 1500),
@@ -108,7 +100,8 @@ class SettingsStore(context: Context) {
             waterIntervalH = prefs.getInt("waterIntervalH", 2).coerceIn(1, 6),
             workoutReminder = prefs.getBoolean("workoutReminder", false),
             workoutReminderMin = prefs.getInt("workoutReminderMin", 18 * 60).coerceIn(0, 1439),
-            fontOption = FontOption.values().getOrElse(prefs.getInt("fontOption", 0)) { FontOption.DEFAULT },
+            // Older versions had six fonts; only "Serif" (old number 4) survives.
+            fontOption = if (prefs.getInt("fontChoice", if (prefs.getInt("fontOption", 0) == 4) 1 else 0) == 1) FontOption.SERIF else FontOption.DEFAULT,
             textSize = TextSize.values().getOrElse(prefs.getInt("textSize", 1)) { TextSize.NORMAL },
             sleepGoalMin = prefs.getInt("sleepGoalMin", 480).coerceIn(240, 720),
             useLb = prefs.getBoolean("useLb", false),
@@ -116,8 +109,9 @@ class SettingsStore(context: Context) {
             haptics = prefs.getBoolean("haptics", true),
             celebrate = prefs.getBoolean("celebrate", true),
             liveSteps = prefs.getBoolean("liveSteps", true),
-            look = AppLook.values().getOrElse(prefs.getInt("look3", AppLook.VITALITY.ordinal)) { AppLook.VITALITY },
-            displayFont = DisplayFont.values().getOrElse(prefs.getInt("displayFont", 0)) { DisplayFont.BLACK },
+            // One look only: the combined Vitality design.
+            look = AppLook.VITALITY,
+            displayFont = if (prefs.getInt("fontChoice", if (prefs.getInt("fontOption", 0) == 4) 1 else 0) == 1) DisplayFont.SERIF else DisplayFont.BLACK,
             widgetStyle = prefs.getInt("widgetStyle", 0).coerceIn(0, 2),
             geminiKey = prefs.getString("geminiKey", "") ?: "",
             voiceCoach = prefs.getBoolean("voiceCoach", true),
@@ -139,7 +133,7 @@ class SettingsStore(context: Context) {
             .putInt("waterIntervalH", next.waterIntervalH)
             .putBoolean("workoutReminder", next.workoutReminder)
             .putInt("workoutReminderMin", next.workoutReminderMin)
-            .putInt("fontOption", next.fontOption.ordinal)
+            .putInt("fontChoice", if (next.fontOption == FontOption.SERIF) 1 else 0)
             .putInt("textSize", next.textSize.ordinal)
             .putInt("sleepGoalMin", next.sleepGoalMin)
             .putBoolean("useLb", next.useLb)
@@ -147,8 +141,7 @@ class SettingsStore(context: Context) {
             .putBoolean("haptics", next.haptics)
             .putBoolean("celebrate", next.celebrate)
             .putBoolean("liveSteps", next.liveSteps)
-            .putInt("look3", next.look.ordinal)
-            .putInt("displayFont", next.displayFont.ordinal)
+            .putInt("look3", AppLook.VITALITY.ordinal)
             .putInt("widgetStyle", next.widgetStyle)
             .putString("geminiKey", next.geminiKey)
             .putBoolean("voiceCoach", next.voiceCoach)

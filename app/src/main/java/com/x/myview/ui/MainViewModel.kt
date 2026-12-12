@@ -127,6 +127,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private var lastWatchSync = 0L
 
+    /** Steps per hour of the day, for the time-wise chart. */
+    fun stepsByHour(day: Long): IntArray = stepTracker.hourly(day)
+
     /** Reads the watch numbers from Health Connect. [onDone] gets null on success or a short message. */
     fun syncWatch(onDone: (String?) -> Unit = {}) {
         lastWatchSync = System.currentTimeMillis()

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
@@ -302,6 +303,9 @@ fun VitalityMe(vm: MainViewModel, onOpen: (String) -> Unit, onGoTab: (Int) -> Un
     var update by remember { mutableStateOf<UpdateInfo?>(null) }
     var checking by remember { mutableStateOf(false) }
     val installed = remember { UpdateChecker.installedVersion(ctx) }
+    val profile by com.x.myview.data.ProfileStore.profile.collectAsState()
+    val todayDay by vm.today.collectAsState()
+    val myWeight = rememberCurrentWeight(vm, profile)
 
     Column(
         Modifier
@@ -310,21 +314,13 @@ fun VitalityMe(vm: MainViewModel, onOpen: (String) -> Unit, onGoTab: (Int) -> Un
             .padding(bottom = LocalBottomInset.current + 12.dp),
     ) {
         VTitle("Me")
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { ProfileHero(profile, myWeight, todayDay) { onOpen("profile") } }
+
         VCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth()) {
-            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(60.dp).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFFFB020), VitalityOrange)), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Text("M", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("MyView", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Version $installed  •  Vitality look", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-                Box(
-                    Modifier.size(42.dp).bounceClick { onOpen("share") }.background(VitalityOrange.copy(alpha = 0.14f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Share, "Share", tint = VitalityOrange, modifier = Modifier.size(20.dp)) }
+            Column {
+                VRow(Icons.Rounded.Insights, VitalityOrange, "Weekly and monthly report", "Walk, run, water, weight and more as a JPG") { onOpen("report") }
+                VDivider()
+                VRow(Icons.Rounded.MonitorWeight, VitalityGreen, "Body check", "Healthy weight and height for your age") { onOpen("profile") }
             }
         }
 

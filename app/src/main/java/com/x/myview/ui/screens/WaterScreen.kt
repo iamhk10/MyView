@@ -34,7 +34,11 @@ import androidx.compose.ui.unit.sp
 import com.x.myview.domain.waterByDay
 import com.x.myview.ui.MainViewModel
 import com.x.myview.ui.components.MvCard
+import com.x.myview.ui.components.HourBars
 import com.x.myview.ui.components.ProgressRing
+import com.x.myview.ui.components.hourLabel
+import com.x.myview.ui.components.hourOf
+import com.x.myview.ui.components.peakHour
 import com.x.myview.ui.components.ScreenHeader
 import com.x.myview.ui.components.SectionTitle
 import com.x.myview.ui.components.WaterWave
@@ -124,6 +128,28 @@ fun WaterScreen(vm: MainViewModel, onOpen: (String) -> Unit = {}) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         if (activeDays == 0) "No data yet" else "Average on active days: ${formatMl(avg)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item { SectionTitle("Time-wise: water by hour (today)") }
+        item {
+            val hourly = remember(todayLogs) {
+                val a = IntArray(24)
+                todayLogs.forEach { a[hourOf(it.createdAt).coerceIn(0, 23)] += it.ml }
+                a
+            }
+            val hp = peakHour(hourly)
+            MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Column(Modifier.padding(14.dp)) {
+                    HourBars(hourly, WaterBlue)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (hp < 0) "Nothing logged yet today."
+                        else "Most water around ${hourLabel(hp)} (${formatMl(hourly[hp])}). Try to spread it through the day.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

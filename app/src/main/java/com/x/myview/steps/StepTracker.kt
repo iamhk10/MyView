@@ -120,9 +120,30 @@ class StepTracker(private val context: Context) {
             val total = (own[today] ?: 0) + delta.toInt()
             editor.putInt("d_$today", total)
             own = own + (today to total)
+            // Time-wise record: the same steps are also added to the hour they were noticed in.
+            val hours = hourly(today)
+            val hour = java.time.LocalTime.now().hour
+            hours[hour] = hours[hour] + delta.toInt()
+            editor.putString("h_$today", hours.joinToString(","))
+            if (!pruned) {
+                pruned = true
+                for (k in prefs.all.keys) {
+                    if (k.startsWith("h_") && (k.removePrefix("h_").toLongOrNull() ?: today) < today - 70) editor.remove(k)
+                }
+            }
             _steps.value = combined()
         }
         editor.apply()
+    }
+
+    private var pruned = false
+
+    /** Steps counted in each hour (0..23) of [day] by this phone. Older days before v1.10 are all zero. */
+    fun hourly(day: Long): IntArray {
+        val out = IntArray(24)
+        val parts = prefs.getString("h_$day", null)?.split(",") ?: return out
+        for (i in 0 until minOf(24, parts.size)) out[i] = parts[i].toIntOrNull() ?: 0
+        return out
     }
 
     private val liveListener = object : SensorEventListener {
