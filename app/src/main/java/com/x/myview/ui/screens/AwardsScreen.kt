@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.x.myview.domain.AwardsResult
 import com.x.myview.domain.computeAwards
+import com.x.myview.domain.rankTitle
 import com.x.myview.ui.MainViewModel
 import com.x.myview.ui.components.GradientCard
 import com.x.myview.ui.components.MiniBar
@@ -61,10 +62,19 @@ fun rememberAwards(vm: MainViewModel): AwardsResult {
     val moods by vm.moodLogs.collectAsState()
     val focus by vm.focusMinutes.collectAsState()
     val breath by vm.breathSessions.collectAsState()
-    return remember(today, settings, habits, habitDone, exercises, exerciseLogs, waterLogs, steps, sleep, moods, focus, breath) {
+    val weights by vm.weightLogs.collectAsState()
+    val quest by com.x.myview.data.QuestStore.state.collectAsState()
+    val profile by com.x.myview.data.ProfileStore.profile.collectAsState()
+    val compete by com.x.myview.data.CompeteStore.state.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val st by com.x.myview.run.RunTracker.state.collectAsState()
+    val runs = remember(st.status, st.record) { com.x.myview.run.RunStore.all(ctx) }
+    return remember(today, settings, habits, habitDone, exercises, exerciseLogs, waterLogs, steps, sleep, moods, focus, breath, weights, quest, profile, compete, runs) {
         computeAwards(
             habits, habitDone, exercises, exerciseLogs, waterLogs, steps,
             sleep.size, moods.size, focus, breath, settings, today,
+            runs = runs, weightLogs = weights.size, bonusXp = quest.bonusXp, questsDone = quest.totalDone,
+            openStreak = quest.bestOpenStreak, profileDone = !profile.isEmpty, roomsJoined = compete.rooms.size,
         )
     }
 }
@@ -98,6 +108,7 @@ fun AwardsScreen(vm: MainViewModel, onBack: () -> Unit) {
                         }
                         Spacer(Modifier.width(18.dp))
                         Column(Modifier.weight(1f)) {
+                            Text(rankTitle(awards.level), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Text("${awards.xp} XP", style = MaterialTheme.typography.titleLarge, fontFamily = statFont(), fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
                             Text(
@@ -118,52 +129,67 @@ fun AwardsScreen(vm: MainViewModel, onBack: () -> Unit) {
             }
             item {
                 Text(
-                    "Earn XP from ticking habits, reaching water and step goals, workouts, sleep and mood logs, focus minutes and breathing.",
+                    "Earn XP from habits, water and step goals, workouts, runs, walks and rides, sleep, mood and weight logs, focus, breathing and quests.",
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            item { SectionTitle("Badges") }
-            itemsIndexed(awards.badges, key = { _, b -> b.title }) { i, b ->
-                val color = itemColor(i)
-                MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).staggerIn(i)) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(if (b.done) color.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                if (b.done) iconFor(b.icon) else Icons.Rounded.Lock,
-                                null,
-                                tint = if (b.done) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(b.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(b.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (!b.done) MiniBar(b.progress, color, Modifier.padding(top = 6.dp), height = 4.dp)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            if (b.done) "Done" else "${b.current} / ${b.target}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (b.done) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+            val next = awards.badges.filter { !it.done }.maxByOrNull { it.progress }
+            if (next != null) {
+                item { SectionTitle("Closest to unlock") }
+                item { BadgeRow(next, 0) }
+            }
+            val groups = awards.badges.groupBy { it.category }
+            var idx = 0
+            groups.forEach { (cat, list) ->
+                item(key = "cat_$cat") { SectionTitle("$cat  (${list.count { it.done }}/${list.size})") }
+                list.forEach { b ->
+                    val i = idx++
+                    item(key = b.title) { BadgeRow(b, i) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BadgeRow(b: com.x.myview.domain.Badge, i: Int) {
+    val color = itemColor(i)
+    MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(if (b.done) color.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (b.done) iconFor(b.icon) else Icons.Rounded.Lock,
+                    null,
+                    tint = if (b.done) color else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(b.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(b.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!b.done) MiniBar(b.progress, color, Modifier.padding(top = 6.dp), height = 4.dp)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                if (b.done) "Done" else "${b.current} / ${b.target}" + if (b.unit.isBlank()) "" else " ${b.unit}",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (b.done) color else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -187,6 +187,9 @@ fun BackupScreen(vm: MainViewModel, onBack: () -> Unit) {
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.exportBackup(uri)
     }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) vm.exportCsv(uri)
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pendingImport = uri
     }
@@ -204,7 +207,7 @@ fun BackupScreen(vm: MainViewModel, onBack: () -> Unit) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Save a backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Creates one file with your habits, workouts, water, sleep, weight and mood. Keep it in Drive, send it to yourself, or copy it to a new phone.",
+                        "Creates one file with your habits, workouts, water, sleep, weight, mood, steps, runs, settings and your personal profile (name, date of birth, height, weight) and compete rooms. The file is private to you and is never uploaded by MyView, so keep it somewhere safe: Drive, send it to yourself, or copy it to a new phone.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -212,6 +215,10 @@ fun BackupScreen(vm: MainViewModel, onBack: () -> Unit) {
                         onClick = { exportLauncher.launch("myview-backup-${LocalDate.now()}.json") },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Save backup file") }
+                    OutlinedButton(
+                        onClick = { csvLauncher.launch("myview-data-${LocalDate.now()}.csv") },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Export as spreadsheet (CSV)") }
                 }
             }
             MvCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {

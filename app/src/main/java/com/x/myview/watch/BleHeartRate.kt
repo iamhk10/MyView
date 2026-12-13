@@ -68,7 +68,8 @@ object BleHeartRate {
 
     fun isSupported(ctx: Context): Boolean = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
 
-    fun scan(ctx: Context) {
+    /** Scans for heart-rate devices. With a [hint] (e.g. from a QR code) the first device whose name contains it is connected automatically. */
+    fun scan(ctx: Context, hint: String? = null) {
         val app = ctx.applicationContext
         appCtx = app
         val ad = adapter(app)
@@ -91,6 +92,7 @@ object BleHeartRate {
                 if (!seen.containsKey(dev.address)) {
                     seen[dev.address] = BleDevice(name, dev.address)
                     _state.value = _state.value.copy(found = seen.values.toList())
+                    if (!hint.isNullOrBlank() && name.contains(hint, ignoreCase = true)) connect(app, dev.address, name)
                 }
             }
 

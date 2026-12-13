@@ -285,7 +285,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     runs = RunStore.all(app),
                     hasRuns = true,
                 )
-                val text = Backup.toJson(repo.exportData(snapshot))
+                val text = org.json.JSONObject(Backup.toJson(repo.exportData(snapshot))).also {
+                    com.x.myview.data.PersonalBackup.addTo(app, it)
+                }.toString(2)
                 withContext(Dispatchers.IO) {
                     val out = app.contentResolver.openOutputStream(uri) ?: error("Could not open the file")
                     out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
@@ -293,6 +295,25 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 "Backup saved."
             } catch (e: Exception) {
                 "Backup failed: ${e.message ?: "unknown error"}"
+            }
+        }
+    }
+
+    /** Saves every daily number and all runs as a CSV file for a spreadsheet. */
+    fun exportCsv(uri: Uri) {
+        viewModelScope.launch {
+            _backupMessage.value = try {
+                val text = com.x.myview.data.CsvExport.build(
+                    stepTracker.steps.value, waterLogs.value, weightLogs.value, sleepLogs.value, moodLogs.value,
+                    extras.focusMinutes.value, extras.breathSessions.value, RunStore.all(app),
+                )
+                withContext(Dispatchers.IO) {
+                    val out = app.contentResolver.openOutputStream(uri) ?: error("Could not open the file")
+                    out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                }
+                "Spreadsheet saved."
+            } catch (e: Exception) {
+                "Export failed: ${e.message ?: "unknown error"}"
             }
         }
     }
@@ -313,9 +334,10 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     if (settingsStore.settings.value.liveSteps) StepService.startIfEnabled(app) else StepService.stop(app)
                 }
                 if (data.hasRuns) RunStore.replaceAll(app, data.runs)
+                val personal = com.x.myview.data.PersonalBackup.restoreFrom(app, org.json.JSONObject(text), todayEpochDay())
                 Reminders.scheduleAll(app)
                 WidgetUpdater.updateAll(app)
-                "Restored ${data.habits.size} habits, ${data.exercises.size} exercises and ${data.habitLogs.size + data.exerciseLogs.size + data.water.size + data.sleep.size + data.weight.size + data.mood.size} log entries" + (if (data.hasExtras) ", plus steps, focus, breathing and settings" else "") + (if (data.hasRuns) " and ${data.runs.size} runs and walks." else ".")
+                "Restored ${data.habits.size} habits, ${data.exercises.size} exercises and ${data.habitLogs.size + data.exerciseLogs.size + data.water.size + data.sleep.size + data.weight.size + data.mood.size} log entries" + (if (data.hasExtras) ", plus steps, focus, breathing and settings" else "") + (if (data.hasRuns) " and ${data.runs.size} runs and walks" else "") + personal + "."
             } catch (e: Exception) {
                 "Restore failed: ${e.message ?: "this is not a MyView backup"}. Your data was not changed."
             }

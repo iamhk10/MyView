@@ -14,6 +14,8 @@ class MyViewApp : Application() {
         container = AppContainer(this)
         com.x.myview.watch.WatchStore.init(this)
         com.x.myview.data.ProfileStore.init(this)
+        com.x.myview.data.QuestStore.init(this)
+        com.x.myview.data.CompeteStore.init(this)
         Reminders.ensureChannels(this)
         Reminders.scheduleAllAsync(this)
         if (container.stepTracker.isSupported) {

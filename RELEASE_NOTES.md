@@ -1,8 +1,11 @@
-Highlights of v1.10
-- One new look: all old looks are merged into a single Vitality look. Fonts are now just Default and Serif.
-- Time-wise records: see how many steps you walked in each hour, and water by hour, with your most active time.
-- New menus: three-line menu on the left (theme, font, Gemini key, widgets, feel, about) and a sparkle menu on the right (goals, reminders, profile, report, backup).
-- Your profile: add name, date of birth, height and weight, and pick a nice display name for the hero card.
-- Body check: healthy weight for your height, a height guide for your age, and tips to fix any shortfall. Your data never leaves your phone.
-- Weekly and monthly report: walk and run distance, speed, water, weight and height change. Download it as a JPG or share it.
-- Smart watch data through Health Connect and Bluetooth heart rate, and this update pop-up.
+Highlights of v1.11
+- Back button fixed: Back now goes exactly one step back (screen by screen, tab by tab) instead of jumping to Home.
+- Scan a QR code in Devices to add your watch. If the QR holds the watch's Bluetooth address or name, MyView connects for live heart rate.
+- Compete rooms: make a room, show your QR or send your code, and see a weekly leaderboard of walking, running and cycling distance and steps. Works offline; only your nickname and weekly numbers are shared, and only when you share them.
+- Quick add button on every tab: water, steps, run, weight, mood, sleep, habit, focus, breathe and more in one tap.
+- Quests: a new pack of three quests every 6 hours when you open the app, with bonus XP and an open-streak.
+- Awards expanded: 38 badges in 7 groups, rank titles and a "closest to unlock" card.
+- Backup now includes your personal profile, quest XP and compete rooms. You can also export all your data as a CSV spreadsheet.
+- Personal records: best steps, longest run, fastest pace, best week, streaks and a weekly distance goal.
+- Insights and smart goals: weekly trends, best weekday and hour, and suggested step and water goals.
+- Fasting timer, and a daily energy estimate in your body check.

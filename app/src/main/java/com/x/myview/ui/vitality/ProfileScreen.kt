@@ -53,6 +53,7 @@ import com.x.myview.data.Profile
 import com.x.myview.data.ProfileStore
 import com.x.myview.domain.BodyCheck
 import com.x.myview.domain.bodyCheck
+import com.x.myview.domain.energyNeed
 import com.x.myview.domain.ageYears
 import com.x.myview.ui.MainViewModel
 import com.x.myview.ui.screens.ChoiceChip
@@ -215,6 +216,21 @@ fun ProfileScreen(vm: MainViewModel, onBack: () -> Unit) {
                 )
             }
 
+            val energy = energyNeed(draft, if (draft.weightKg > 0f) draft.weightKg else currentWeight, today)
+            if (energy != null) {
+                VCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Daily energy (adults)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            "At rest your body uses about ${energy.restingKcal} kcal a day. With light activity you need about ${energy.maintainKcal} kcal to stay at the same weight.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                        Text("A rough estimate from a standard formula, not medical advice.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                }
+            }
+
             PrivacyCard()
         }
     }
@@ -324,7 +340,7 @@ private fun PrivacyCard() {
             Column {
                 Text("Your data is private", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    "Your name, birthday, height and weight stay on this phone. MyView never uploads or shares them, and they are not even included in the backup file. If you use the optional AI coach after a run, only that run's distance and time are sent, never your profile.",
+                    "Your name, birthday, height and weight stay on this phone. MyView never uploads or shares them. They go into a backup file only when you save one yourself, and that file stays with you. If you use the optional AI coach after a run, only that run's distance and time are sent, never your profile.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

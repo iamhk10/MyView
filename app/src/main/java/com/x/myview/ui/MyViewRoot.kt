@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.x.myview.data.AppLook
@@ -115,7 +117,15 @@ import com.x.myview.ui.theme.LocalBottomInset
 import com.x.myview.ui.theme.MyViewTheme
 import com.x.myview.ui.components.UpdateDialog
 import com.x.myview.ui.vitality.LocalVitalityMenus
+import com.x.myview.ui.vitality.CompeteScreen
+import com.x.myview.ui.vitality.FastingScreen
+import com.x.myview.ui.vitality.InsightsScreen
 import com.x.myview.ui.vitality.ProfileScreen
+import com.x.myview.ui.vitality.QuestDialog
+import com.x.myview.ui.vitality.QuestsScreen
+import com.x.myview.ui.vitality.RecordsScreen
+import com.x.myview.ui.vitality.RoomScreen
+import com.x.myview.ui.vitality.rememberQuestMetrics
 import com.x.myview.ui.vitality.ReportScreen
 import com.x.myview.ui.vitality.RunDetailsScreen
 import com.x.myview.ui.vitality.ShareScreen
@@ -181,7 +191,25 @@ fun MyViewRoot(vm: MainViewModel) {
 @Composable
 private fun RootContent(vm: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var overlay by rememberSaveable { mutableStateOf<String?>(null) }
+    // Back goes exactly one step: screens opened on top are kept as a stack (newest last), and the tabs
+    // you came from are remembered, so Back returns to the previous screen instead of jumping to Home.
+    var stackRaw by rememberSaveable { mutableStateOf("") }
+    var tabTrail by rememberSaveable { mutableStateOf("") }
+    val overlay: String? = stackRaw.substringAfterLast('\n').ifBlank { null }
+    fun pushOverlay(k: String) {
+        if (k.isBlank() || k == stackRaw.substringAfterLast('\n')) return
+        stackRaw = if (stackRaw.isEmpty()) k else stackRaw + "\n" + k
+    }
+    fun popOverlay() {
+        stackRaw = if (stackRaw.contains('\n')) stackRaw.substringBeforeLast('\n') else ""
+    }
+    fun goTab(n: Int) {
+        if (n == tab) return
+        val trail = tabTrail.split(",").filter { it.isNotBlank() }.toMutableList()
+        trail.add(tab.toString())
+        tabTrail = trail.takeLast(20).joinToString(",")
+        tab = n
+    }
     // The opening animation plays once per app start, and not when a run is already going (you want that screen fast).
     var showIntro by remember {
         val play = !IntroGate.played && !RunTracker.isActive()
@@ -193,8 +221,13 @@ private fun RootContent(vm: MainViewModel) {
     val firstCelebrate = remember { celebrate }
     LaunchedEffect(celebrate) { if (celebrate > 0 && celebrate != firstCelebrate) strongHaptic() }
 
-    BackHandler(enabled = overlay != null) { overlay = null }
-    BackHandler(enabled = overlay == null && tab != 0) { tab = 0 }
+    BackHandler(enabled = overlay != null) { popOverlay() }
+    BackHandler(enabled = overlay == null && (tab != 0 || tabTrail.isNotEmpty())) {
+        val trail = tabTrail.split(",").filter { it.isNotBlank() }.toMutableList()
+        val prev = trail.removeLastOrNull()?.toIntOrNull()
+        tabTrail = trail.joinToString(",")
+        tab = prev ?: 0
+    }
 
     // Launcher shortcuts (long-press the app icon) arrive as a pending route.
     val pending by PendingRoute.route.collectAsState()
@@ -203,11 +236,11 @@ private fun RootContent(vm: MainViewModel) {
         if (r.startsWith("tab:")) {
             val n = r.removePrefix("tab:").toIntOrNull()
             if (n != null && n in 0..8) {
-                tab = n
-                overlay = null
+                stackRaw = ""
+                goTab(n)
             }
         } else if (r.isNotBlank()) {
-            overlay = r
+            pushOverlay(r)
         }
         PendingRoute.route.value = null
     }
@@ -251,12 +284,12 @@ private fun RootContent(vm: MainViewModel) {
         ) { current ->
             if (current == null) {
                 androidx.compose.runtime.CompositionLocalProvider(
-                    LocalVitalityMenus provides { which: Int -> overlay = "menu:$which" },
+                    LocalVitalityMenus provides { which: Int -> pushOverlay("menu:$which") },
                 ) {
-                    TabsHost(vm, tab, { tab = it }, { overlay = it }, inset, navBottom, bento, health, vitality)
+                    TabsHost(vm, tab, { goTab(it) }, { pushOverlay(it) }, inset, navBottom, bento, health, vitality)
                 }
             } else {
-                OverlayHost(vm, current, open = { overlay = it }, close = { overlay = null })
+                OverlayHost(vm, current, open = { pushOverlay(it) }, close = { popOverlay() })
             }
         }
         ConfettiBurst(celebrate)
@@ -272,6 +305,32 @@ private fun RootContent(vm: MainViewModel) {
         update = UpdateChecker.checkIfDue(ctx)
     }
     if (!showIntro) update?.let { UpdateDialog(it, UpdateChecker.installedVersion(ctx)) { update = null } }
+
+    // Quests: a new pack every 6 hours, handed out when the app is opened (after the data has loaded).
+    val qm = rememberQuestMetrics(vm)
+    val qmNow by androidx.compose.runtime.rememberUpdatedState(qm)
+    var questsReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(3200)
+        com.x.myview.data.QuestStore.onAppOpen(ctx, qmNow)
+        questsReady = true
+    }
+    LaunchedEffect(qm, questsReady) {
+        if (questsReady) {
+            val n = com.x.myview.data.QuestStore.update(ctx, qm)
+            if (n > 0) android.widget.Toast.makeText(ctx, if (n == 1) "Quest complete! Bonus XP added." else "$n quests complete! Bonus XP added.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+    val questState by com.x.myview.data.QuestStore.state.collectAsState()
+    if (!showIntro && update == null && questState.fresh && questState.quests.isNotEmpty()) {
+        QuestDialog(
+            onClose = { com.x.myview.data.QuestStore.markShown() },
+            onOpen = {
+                com.x.myview.data.QuestStore.markShown()
+                pushOverlay("quests")
+            },
+        )
+    }
 }
 
 @Composable
@@ -335,6 +394,20 @@ private fun TabsHost(
                 onSelect = { onTab(VITALITY_TO_TAB[it]) },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+            // Quick add: water, steps, weight, mood and more from any tab.
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 18.dp, bottom = inset + 8.dp)
+                    .size(58.dp)
+                    .shadow(10.dp, androidx.compose.foundation.shape.CircleShape)
+                    .bounceClick { showAdd = true }
+                    .background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFF9A3D), androidx.compose.ui.graphics.Color(0xFFE63D6B))),
+                        androidx.compose.foundation.shape.CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Add, "Quick add", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(30.dp)) }
         } else if (health) {
             // Only these two sit outside the recorded content, so only they may read the backdrop.
             // (Glass inside the content would draw the layer into itself and crash.)
@@ -388,13 +461,27 @@ private fun QuickAddSheet(vm: MainViewModel, onDismiss: () -> Unit, onOpen: (Str
     val settings by vm.settings.collectAsState()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val dark = LocalIsDark.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun addWater(ml: Int) {
+        vm.addWater(ml)
+        android.widget.Toast.makeText(ctx, "Added $ml ml of water", android.widget.Toast.LENGTH_SHORT).show()
+    }
     val actions = listOf(
-        QuickAction(iconFor("water"), "Water ${formatMl(settings.glassMl)}") { vm.addWater(settings.glassMl) },
-        QuickAction(Icons.Rounded.Add, "New habit") { onOpen("habitedit:0") },
-        QuickAction(Icons.Rounded.FitnessCenter, "Workout") { onGoTab(2) },
+        QuickAction(iconFor("water"), "Water ${formatMl(settings.glassMl)}") { addWater(settings.glassMl) },
+        QuickAction(iconFor("water"), "Water 500 ml") { addWater(500) },
+        QuickAction(iconFor("walk"), "Steps") { onOpen("steps") },
+        QuickAction(iconFor("run"), "Run or walk") { onOpen("run") },
+        QuickAction(iconFor("fitness"), "Weight") { onOpen("weight") },
         QuickAction(iconFor("heart"), "Mood") { onOpen("mood") },
         QuickAction(iconFor("sleep"), "Sleep") { onOpen("sleep") },
-        QuickAction(iconFor("fitness"), "Weight") { onOpen("weight") },
+        QuickAction(Icons.Rounded.Add, "New habit") { onOpen("habitedit:0") },
+        QuickAction(Icons.Rounded.FitnessCenter, "Workout") { onGoTab(2) },
+        QuickAction(iconFor("timer"), "Focus") { onOpen("focus") },
+        QuickAction(iconFor("spa"), "Breathe") { onOpen("breathe") },
+        QuickAction(iconFor("bolt"), "Quests") { onOpen("quests") },
+        QuickAction(iconFor("star"), "Compete") { onOpen("compete") },
+        QuickAction(iconFor("fire"), "Records") { onOpen("records") },
+        QuickAction(iconFor("timer"), "Fasting") { onOpen("fasting") },
     )
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -402,7 +489,7 @@ private fun QuickAddSheet(vm: MainViewModel, onDismiss: () -> Unit, onOpen: (Str
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 28.dp)) {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 28.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             Text("Quick add", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
                 "Log something in one tap",
@@ -452,6 +539,12 @@ private fun OverlayHost(vm: MainViewModel, key: String, open: (String) -> Unit, 
             "menu" -> SettingsScreen(vm, onBack = close, section = id.toInt(), onOpen = open)
             "profile" -> ProfileScreen(vm, onBack = close)
             "report" -> ReportScreen(vm, onBack = close)
+            "quests" -> QuestsScreen(vm, onBack = close, onOpen = open)
+            "compete" -> CompeteScreen(onBack = close, onOpen = open)
+            "room" -> RoomScreen(vm, parts.getOrNull(1) ?: "", onBack = close)
+            "records" -> RecordsScreen(vm, onBack = close)
+            "insights" -> InsightsScreen(vm, onBack = close)
+            "fasting" -> FastingScreen(onBack = close)
             "steps" -> StepsScreen(vm, onBack = close, onHistory = { open("history:steps") })
             "focus" -> FocusScreen(vm, onBack = close)
             "breathe" -> BreathScreen(vm, onBack = close)
