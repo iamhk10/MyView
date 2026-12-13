@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The person's own details. Kept only in private preferences on this phone; never uploaded or backed up. */
+/** The person's own details. Kept only in private preferences on this phone; never uploaded. It is part of the backup file only when the person saves one. */
 data class Profile(
     val name: String = "",
     /** The nice name shown on the hero card. */
@@ -75,6 +75,15 @@ object ProfileStore {
             (0 until arr.length()).map { arr.getJSONObject(it).let { o -> o.getLong("d") to o.getDouble("h").toFloat() } }.sortedBy { it.first }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    /** Puts a profile from a backup in place, together with its height history. */
+    @Synchronized
+    fun restore(ctx: Context, next: Profile, heights: JSONArray?, today: Long) {
+        save(ctx, next, today)
+        if (heights != null && heights.length() > 0) {
+            ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("heightLog", heights.toString()).apply()
         }
     }
 

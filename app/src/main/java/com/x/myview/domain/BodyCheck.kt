@@ -107,3 +107,18 @@ fun bodyCheck(p: Profile, weightKg: Float, today: Long): BodyCheck? {
 }
 
 fun kgText(v: Float): String = String.format(Locale.US, "%.1f kg", v)
+
+/** Daily energy estimate for adults (Mifflin-St Jeor): resting burn and a light-activity maintenance level, in kcal. */
+class EnergyNeed(val restingKcal: Int, val maintainKcal: Int)
+
+fun energyNeed(p: Profile, weightKg: Float, today: Long): EnergyNeed? {
+    val age = ageYears(p.dobDay, today)
+    if (age < 18 || p.heightCm < 100f || weightKg < 30f || p.sex == 0) return null
+    val sexTerm = when (p.sex) {
+        1 -> 5f
+        2 -> -161f
+        else -> -78f
+    }
+    val bmr = 10f * weightKg + 6.25f * p.heightCm - 5f * age + sexTerm
+    return EnergyNeed(bmr.toInt(), (bmr * 1.375f).toInt())
+}

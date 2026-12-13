@@ -8,3 +8,7 @@
 -keepclassmembers class * extends androidx.lifecycle.ViewModel {
     <init>(...);
 }
+
+# QR scanning and drawing
+-keep class com.google.mlkit.vision.codescanner.** { *; }
+-dontwarn com.google.mlkit.**

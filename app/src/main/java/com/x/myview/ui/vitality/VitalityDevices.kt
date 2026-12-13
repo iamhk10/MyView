@@ -30,6 +30,10 @@ import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.AutoGraph
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
@@ -83,6 +87,9 @@ import com.x.myview.util.timeOfDay
 import com.x.myview.watch.BleHeartRate
 import com.x.myview.watch.BleStatus
 import com.x.myview.watch.HealthConnectSync
+import com.x.myview.watch.QrPair
+import com.x.myview.watch.QrPairResult
+import com.x.myview.util.Qr
 import com.x.myview.watch.WatchStore
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -114,9 +121,44 @@ fun VitalityDevices(vm: MainViewModel) {
         granted = res.isNotEmpty()
         if (res.isNotEmpty()) doSync() else hcMsg = "Nothing was allowed. Tap again and allow at least Steps."
     }
+    var pendingQr by remember { mutableStateOf<QrPairResult?>(null) }
+    fun applyQr(r: QrPairResult) {
+        when {
+            r.address != null -> {
+                BleHeartRate.connect(ctx, r.address, r.name ?: "Watch from QR")
+                Toast.makeText(ctx, "Connecting to your watch...", Toast.LENGTH_SHORT).show()
+            }
+            r.name != null -> {
+                BleHeartRate.scan(ctx, hint = r.name)
+                Toast.makeText(ctx, "Looking for ${r.name}...", Toast.LENGTH_SHORT).show()
+            }
+            else -> Toast.makeText(ctx, "That QR code has no watch information.", Toast.LENGTH_LONG).show()
+        }
+    }
     val bleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res.values.all { it }) BleHeartRate.scan(ctx)
-        else Toast.makeText(ctx, "Bluetooth permission is needed to find your band", Toast.LENGTH_LONG).show()
+        if (res.values.all { it }) {
+            val q = pendingQr
+            pendingQr = null
+            if (q != null) applyQr(q) else BleHeartRate.scan(ctx)
+        } else Toast.makeText(ctx, "Bluetooth permission is needed to find your band", Toast.LENGTH_LONG).show()
+    }
+    val scanQr: () -> Unit = {
+        if (!BleHeartRate.isSupported(ctx)) {
+            Toast.makeText(ctx, "This phone has no Bluetooth LE", Toast.LENGTH_LONG).show()
+        } else {
+            Qr.scan(
+                ctx,
+                onResult = { raw ->
+                    val r = QrPair.parse(raw)
+                    if (BleHeartRate.hasPermission(ctx)) applyQr(r)
+                    else {
+                        pendingQr = r
+                        bleLauncher.launch(BleHeartRate.neededPermissions())
+                    }
+                },
+                onError = { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() },
+            )
+        }
     }
     val startScan: () -> Unit = {
         if (!BleHeartRate.isSupported(ctx)) {
@@ -234,6 +276,8 @@ fun VitalityDevices(vm: MainViewModel) {
                     },
                     if (ble.status == BleStatus.CONNECTED) "Stop" else "Scan",
                 ) { if (ble.status == BleStatus.CONNECTED) BleHeartRate.disconnect(ctx) else startScan() }
+                VDivider()
+                VRow(Icons.Rounded.QrCodeScanner, VitalityOrange, "Scan watch QR code", "Point the camera at the QR shown by your watch or its box", "Scan", scanQr)
                 ble.found.forEach { d ->
                     VDivider()
                     VRow(Icons.Rounded.Watch, VitalityGreen, d.name, d.address, "Connect") { BleHeartRate.connect(ctx, d.address, d.name) }
@@ -270,6 +314,7 @@ fun VitalityDevices(vm: MainViewModel) {
                 Help("2", "In its settings turn on “Health Connect” sync and allow it to share steps, heart rate, sleep and calories.")
                 Help("3", "Come back here, tap Health Connect above and allow MyView. Your watch data then fills the rings and widgets.")
                 Help("4", "For a live heart rate, switch on “heart rate broadcast” on the watch and use the Bluetooth option.")
+                Help("5", "Or tap Scan watch QR code. If the QR holds the watch's Bluetooth address or name, MyView connects to it for live heart rate.")
                 Text(
                     "Every watch brand uses its own private Bluetooth protocol, so MyView cannot pair with every watch directly. Health Connect is the way they all share data.",
                     style = MaterialTheme.typography.bodySmall,
@@ -321,6 +366,16 @@ fun VitalityMe(vm: MainViewModel, onOpen: (String) -> Unit, onGoTab: (Int) -> Un
                 VRow(Icons.Rounded.Insights, VitalityOrange, "Weekly and monthly report", "Walk, run, water, weight and more as a JPG") { onOpen("report") }
                 VDivider()
                 VRow(Icons.Rounded.MonitorWeight, VitalityGreen, "Body check", "Healthy weight and height for your age") { onOpen("profile") }
+                VDivider()
+                VRow(Icons.Rounded.Bolt, Color(0xFFE63D6B), "Quests", "A new pack every 6 hours for bonus XP") { onOpen("quests") }
+                VDivider()
+                VRow(Icons.Rounded.Groups, VitalityOrange, "Compete rooms", "Walk, run and ride against friends") { onOpen("compete") }
+                VDivider()
+                VRow(Icons.Rounded.AutoGraph, VitalityBlue, "Insights and smart goals", "What your data says about you") { onOpen("insights") }
+                VDivider()
+                VRow(Icons.Rounded.EmojiEvents, VitalityAmber, "Personal records", "Your best days, runs and streaks") { onOpen("records") }
+                VDivider()
+                VRow(Icons.Rounded.Timer, VitalityGreen, "Fasting timer", "Track a fasting window") { onOpen("fasting") }
             }
         }
 

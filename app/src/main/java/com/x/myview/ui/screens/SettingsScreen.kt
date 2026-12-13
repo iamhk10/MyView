@@ -214,7 +214,17 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, section: Int = 0, onOp
                 SectionTitle("Shortcuts")
                 MvCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Column(Modifier.padding(8.dp)) {
-                        listOf("profile" to "My profile and body check", "report" to "Weekly and monthly report", "backup" to "Backup and restore").forEach { (key, label) ->
+                        listOf(
+                            "profile" to "My profile and body check",
+                            "quests" to "Quests",
+                            "compete" to "Compete rooms",
+                            "report" to "Weekly and monthly report",
+                            "records" to "Personal records",
+                            "insights" to "Insights and smart goals",
+                            "fasting" to "Fasting timer",
+                            "awards" to "Level and awards",
+                            "backup" to "Backup and restore",
+                        ).forEach { (key, label) ->
                             Text(
                                 label,
                                 Modifier.fillMaxWidth().bounceClick { onOpen(key) }.padding(horizontal = 12.dp, vertical = 14.dp),
